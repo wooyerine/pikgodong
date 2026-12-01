@@ -1,7 +1,7 @@
 {
   "name": "desktop-pet",
-  "version": "2.5.2",
-  "description": "픽셀 데스크탑 펫 — 같이 일하는 고양이/강아지/토끼",
+  "version": "2.6.0",
+  "description": "픽고동 — 같이 일하는 픽셀 고양이 동료",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -23,7 +23,7 @@
   "build": {
     "appId": "com.wooyerine.desktop-pet",
     "npmRebuild": false,
-    "productName": "Desktop Pet",
+    "productName": "픽고동",
     "toolsets": {
       "nsis": "1.2.1"
     },
@@ -32,7 +32,7 @@
       "owner": "wooyerine",
       "repo": "desktop-pet"
     },
-    "artifactName": "desktop-pet-${version}-${arch}.${ext}",
+    "artifactName": "pikgodong-${version}-${arch}.${ext}",
     "afterPack": "./scripts/adhoc-sign.js",
     "electronFuses": {
       "runAsNode": false,
@@ -69,6 +69,7 @@
       ]
     },
     "win": {
+      "executableName": "Desktop Pet",
       "icon": "build/icon.png",
       "target": [
         {
@@ -81,7 +82,7 @@
     },
     "nsis": {
       "oneClick": true,
-      "artifactName": "desktop-pet-setup-${version}.${ext}"
+      "artifactName": "pikgodong-setup-${version}.${ext}"
     }
   }
 }

@@ -301,7 +301,7 @@ function trayImage() {
 function refreshTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Desktop Pet v${app.getVersion()}`, enabled: false },
+    { label: `픽고동 v${app.getVersion()}`, enabled: false },
     ...(pendingUpdate ? [{
       label: updateBusy ? '업데이트 다운로드 중…' : `v${pendingUpdate.version} 업데이트 받기`,
       enabled: !updateBusy,
@@ -381,7 +381,7 @@ function moveToCorner() {
 
 function createTray() {
   tray = new Tray(trayImage());
-  tray.setToolTip('Desktop Pet');
+  tray.setToolTip('픽고동');
   refreshTrayMenu();
 }
 
@@ -463,7 +463,7 @@ async function manualUpdateCheck() {
       showSheet({
         type: 'none',
         message: '지금이 최신 버전이에요',
-        detail: `Desktop Pet v${app.getVersion()}`,
+        detail: `픽고동 v${app.getVersion()}`,
         buttons: ['닫기'],
       });
     }

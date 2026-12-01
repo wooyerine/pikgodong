@@ -1,5 +1,5 @@
 /* ================================================================
- * 픽셀 데스크탑 펫 — 컴퓨터 하는 회색 고양이
+ * 픽고동 (픽셀 고양이 동료) — 컴퓨터 하는 회색 고양이
  *  - 청키 픽셀 + 굵은 검정 테두리 (어떤 배경에서도 또렷하게)
  *  - 정면으로 앉아 책상 위 키보드를 두드림, 오른쪽엔 모니터
  *  - 키보드를 치면 앞발을 교대로 콩콩, 마우스를 쓰면 오른발이 마우스로
@@ -2767,6 +2767,8 @@ const state = {
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.get('demo'); // typing | mousing | sleeping | celebrating | sad
+// 앞발은 실제 키 입력마다 번갈아 내려온다 — 데모엔 입력이 없으니 대신 쳐 준다 (스크린샷/GIF용)
+if (DEMO === 'typing') setInterval(() => { state.pawFlip = !state.pawFlip; }, 130);
 
 /* ---- 돌아다니기 ----
  * 일하는 중이 아니면 펫은 책상에 있지 않고 화면 맨 아래 가장자리를 바닥 삼아
@@ -4889,7 +4891,7 @@ if (window.pet) {
     if (platform && platform !== 'darwin') {
       hint.innerHTML = '&#9888; 키보드 감지를 시작하지 못했어요.<br/>' +
         '앱을 재설치해 보고, 그래도 안 되면<br/>' +
-        '%APPDATA%\\Desktop Pet\\hook-error.log<br/>파일을 개발자에게 보내주세요.';
+        '%APPDATA%\\desktop-pet\\hook-error.log<br/>파일을 개발자에게 보내주세요.';
     }
     hint.classList.remove('hidden');
   });

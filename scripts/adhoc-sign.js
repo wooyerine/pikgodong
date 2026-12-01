@@ -6,7 +6,7 @@
 //  2) macOS 서명 — 키체인의 "Desktop Pet Signing" 인증서로 서명한다. 없으면 빌드를
 //     멈춘다 (ADHOC_SIGN=1이면 ad-hoc으로 — 서명이 아예 없으면 macOS가 "손상되어
 //     열 수 없다"며 실행을 거부한다).
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -45,10 +45,33 @@ function findSigningIdentity() {
   }
 }
 
+/* 한글 앱 이름("픽고동")이면 실행하자마자 죽는 문제를 막는다.
+ * Electron은 Info.plist의 CFBundleName으로 "<이름> Helper.app"을 찾는데,
+ * electron-builder는 파일명은 NFD(자모 분리)로, CFBundleName은 NFC(완성형)로 써서
+ * 둘이 어긋나 헬퍼를 못 찾는다. CFBundleName을 파일명과 같은 표기로 맞춘다.
+ * (화면에 보이는 이름은 CFBundleDisplayName이라 그대로다) */
+function fixKoreanBundleName(appPath, productFilename) {
+  execFileSync('/usr/libexec/PlistBuddy',
+    ['-c', `Set :CFBundleName ${productFilename}`, path.join(appPath, 'Contents', 'Info.plist')]);
+}
+
+/* 이름을 바꾸기 전(~v2.5.2) 버전은 업데이트로 번들을 갈아끼운 뒤 옛 실행 파일 경로
+ * (Contents/MacOS/Desktop Pet)로 재시작한다. 그 경로가 살아 있도록 링크를 남긴다. */
+const LEGACY_EXECUTABLE = 'Desktop Pet';
+function linkLegacyExecutable(appPath, productFilename) {
+  if (productFilename === LEGACY_EXECUTABLE) return;
+  const link = path.join(appPath, 'Contents', 'MacOS', LEGACY_EXECUTABLE);
+  fs.rmSync(link, { force: true });
+  fs.symlinkSync(productFilename, link);
+}
+
 exports.default = async function afterPack(context) {
   assertDepsPacked(context);
   if (context.electronPlatformName !== 'darwin') return;
-  const appPath = `${context.appOutDir}/${context.packager.appInfo.productFilename}.app`;
+  const productFilename = context.packager.appInfo.productFilename;
+  const appPath = `${context.appOutDir}/${productFilename}.app`;
+  fixKoreanBundleName(appPath, productFilename);
+  linkLegacyExecutable(appPath, productFilename);
   // 키체인에 "Desktop Pet Signing" 자체 서명 인증서가 있으면 그걸로 서명한다.
   // ad-hoc(-)은 신원이 빌드마다 바뀌는 cdhash라 업데이트마다 손쉬운 사용 권한이
   // 풀린다. 인증서로 서명하면 신원이 "번들 ID + 인증서"로 고정돼 권한이 유지된다.

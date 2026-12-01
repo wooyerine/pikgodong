@@ -6,7 +6,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./package.json').version")
-DMG="dist/desktop-pet-${VERSION}-arm64.dmg"
+DMG="dist/pikgodong-${VERSION}-arm64.dmg"
 [ -f "$DMG" ] || { echo "missing $DMG — run npm run dist first" >&2; exit 1; }
 SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
 
@@ -16,7 +16,10 @@ git clone --quiet --depth 1 https://github.com/wooyerine/homebrew-tap.git "$TAP"
 
 CASK="$TAP/Casks/desktop-pet.rb"
 sed -i '' -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
-          -e "s/^  sha256 \".*\"/  sha256 \"${SHA}\"/" "$CASK"
+          -e "s/^  sha256 \".*\"/  sha256 \"${SHA}\"/" \
+          -e 's|/desktop-pet-#{version}-arm64\.dmg|/pikgodong-#{version}-arm64.dmg|' \
+          -e 's/^  name "Desktop Pet"/  name "픽고동"/' \
+          -e 's/^  app "Desktop Pet\.app"/  app "픽고동.app"/' "$CASK"
 
 if git -C "$TAP" diff --quiet; then
   echo "cask already at v${VERSION}"; exit 0
