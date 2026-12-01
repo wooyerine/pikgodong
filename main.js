@@ -191,7 +191,8 @@ function createWindow() {
     width: W,
     height: H,
     x: clamp(workArea.x + workArea.width - W - 24, workArea.x, workArea.x + workArea.width - W),
-    y: clamp(workArea.y + workArea.height - H - 24, workArea.y, workArea.y + workArea.height - H),
+    // SHOT_LIFT: 스크린샷용 — 책상을 그만큼 위에 띄워 산책하는 펫이 버튼에 안 겹치게 찍는다
+    y: clamp(workArea.y + workArea.height - H - 24 - (+process.env.SHOT_LIFT || 0), workArea.y, workArea.y + workArea.height - H),
     transparent: true,
     frame: false,
     resizable: false,

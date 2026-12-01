@@ -99,7 +99,7 @@ const PAL = {
   y: '#f7c948', // 책상 노란 포인트 / 스파클
   G: '#6b7280', // 모니터 베젤
   v: '#a8ded2', // 모니터 민트 화면
-  a: '#d97757', // 화면 속 클로드 (테라코타)
+  a: '#d97757', // 테라코타
   g: '#d6d9e0', // 키보드 판
   h: '#a8aeb9', // 키캡
   m: '#eef0f4', // 마우스 몸체
@@ -2459,21 +2459,52 @@ const KB_ITEMS = {
   crystal: { label: '크리스탈 키보드', emoji: '💎', lv: 86 }, // 반투명 키캡이 반짝
 };
 
-// 화면 속 클로드 (절반 픽셀, 화면 위라 테두리 없이 플랫하게)
-const CLAWD = [
-  '.aaaaaaaaaa.',
-  '.aaaaaaaaaa.',
-  '.aakaaaakaa.',
-  '.aakaaaakaa.',
-  'aaaaaaaaaaaa',
-  '.aaaaaaaaaa.',
-  '.aaaaaaaaaa.',
-  '..a.a..a.a..',
-  '..a.a..a.a..',
+// 화면 속 기본 배경 — 파란 하늘과 초록 언덕 (절반 픽셀 16x13, 화면을 꽉 채운다)
+const HILL_COL = {
+  S: '#2c6bd8', s: '#4a8df0', h: '#86bcfa', // 하늘: 위는 짙고 지평선으로 갈수록 옅다
+  g: '#9bdc4a', G: '#62ba30', D: '#4a9f28', d: '#2f7a1f', F: '#57b02c', y: '#f2e25a',
+};
+const HILL = [
+  'SSSSSSSSSSSSSSSS',
+  'SSSSSSSSSSSSSSSS',
+  'ssssssssssssssss',
+  'ssssssssssssssss',
+  'ssssssssssssssss',
+  'hhhhhhhhhhhhhhhh',
+  'hhhhhhhhhhhhhhhh',
+  'hggggggggghhhhhh',
+  'gGGGGGGGGGgggghh',
+  'DDGGGGGGGGGGGGgg',
+  'DDDDDGGGGGGGDDDD',
+  'ddddddddddFFdddd',
+  'FFFyFFFFFFFFFyFF',
 ];
+// 구름은 하늘 줄(0~6)에만 — 타이핑하면 오른쪽으로 흘러가고 화면 끝에서 돌아 나온다
+const HILL_CLOUDS = [
+  'WWW.......WWWW..',
+  '.W.........WW...',
+  '................',
+  '.........WW.....',
+  '..WW....WWWWW...',
+  '.WWWW..wWWWWWw..',
+  '................',
+];
+const HILL_CLOUD_COL = { W: '#ffffff', w: '#d8e9ff' };
+const hillSky = { shift: 0, last: 0 };
+function drawHillScreen(now, typing) {
+  spriteC(HILL, 68, 11, HILL_COL);
+  if (typing && now - hillSky.last > 450) { hillSky.shift = (hillSky.shift + 1) % 16; hillSky.last = now; }
+  for (let y = 0; y < HILL_CLOUDS.length; y++) {
+    const row = HILL_CLOUDS[y];
+    for (let x = 0; x < 16; x++) {
+      const c = HILL_CLOUD_COL[row[x]];
+      if (c) px4(68 + (x + hillSky.shift) % 16, 11 + y, c);
+    }
+  }
+}
 
 /* 뽀모도로 누적 시간 히든 업적으로 모니터 속 캐릭터가 토마토 스프를 마시고 진화한다
- *  클로드 → (100시간) 빨간 유령 → (300시간) 공룡 → (1000시간) 인베이더.
+ *  초원 → (100시간) 빨간 유령 → (300시간) 공룡 → (1000시간) 인베이더.
  *  프레임이 둘이면 [평소, 타이핑/움직임] 순서. 색은 스프라이트마다 따로 둔다 */
 const SCREEN_GHOST = [
   '...oooo...',
@@ -2544,8 +2575,8 @@ const BOWL_COL = { R: '#d9534f', W: '#f4e6c8' };
 
 const SCREEN_ITEMS = {
   clawd: {
-    label: '클로드', emoji: '🖥️', lv: 1,
-    draw: (now, typing) => sprite4(CLAWD, 70, 13 + (typing && Math.floor(now / 240) % 2 ? -1 : 0)),
+    label: '초원', emoji: '🏞️', lv: 1, // 키는 예전 이름 그대로 — 저장된 값·서버 값과 맞아야 한다
+    draw: drawHillScreen,
   },
   redGhost: {
     label: '빨간 유령', emoji: '👻', lv: 1, ach: 'soup100',
@@ -3316,7 +3347,7 @@ const ACHIEVEMENTS = {
   soup100: {
     emoji: '🥣', label: '100시간 우려낸 토마토 스프', desc: '뽀모도로 누적 100시간',
     goal: 100, unit: '시간', val: pomoHours, reward: 'redGhost',
-    hidden: '모니터 속 클로드가 뭔가를 기다리고 있다…',
+    hidden: '모니터 속 초원에 뭔가가 나타날 것 같다…',
   },
   soup300: {
     emoji: '🍲', label: '토마토 스프 숙성의 시간', desc: '뽀모도로 누적 300시간',
