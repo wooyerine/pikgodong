@@ -14,7 +14,7 @@ TAP=$(mktemp -d)
 trap 'rm -rf "$TAP"' EXIT
 git clone --quiet --depth 1 https://github.com/wooyerine/homebrew-tap.git "$TAP"
 
-CASK="$TAP/Casks/desktop-pet.rb"
+CASK="$TAP/Casks/pikgodong.rb"
 sed -i '' -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
           -e "s/^  sha256 \".*\"/  sha256 \"${SHA}\"/" \
           -e 's|/desktop-pet-#{version}-arm64\.dmg|/pikgodong-#{version}-arm64.dmg|' \
@@ -26,7 +26,7 @@ if git -C "$TAP" diff --quiet; then
   echo "cask already at v${VERSION}"; exit 0
 fi
 
-git -C "$TAP" add Casks/desktop-pet.rb
-git -C "$TAP" commit --quiet -m "desktop-pet ${VERSION}"
+git -C "$TAP" add Casks/pikgodong.rb
+git -C "$TAP" commit --quiet -m "pikgodong ${VERSION}"
 git -C "$TAP" -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --quiet origin HEAD
 echo "cask bumped to v${VERSION} (${SHA})"

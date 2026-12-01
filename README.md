@@ -11,7 +11,7 @@
 - 🎨 **키우는 재미** — 레벨을 올려 책상을 꾸미고 친구들과 랭킹을 겨뤄요
 
 ```bash
-brew tap wooyerine/tap && brew trust wooyerine/tap && brew install --cask desktop-pet
+brew tap wooyerine/tap && brew trust wooyerine/tap && brew install --cask pikgodong
 ```
 
 macOS (Apple Silicon)와 Windows를 지원해요. Windows와 dmg 설치는 [설치](#1-설치)를 보세요.
@@ -50,7 +50,7 @@ macOS (Apple Silicon)와 Windows를 지원해요. Windows와 dmg 설치는 [설�
 ```bash
 brew tap wooyerine/tap
 brew trust wooyerine/tap   # 최신 Homebrew는 외부 tap을 한 번 신뢰해 줘야 해요
-brew install --cask desktop-pet
+brew install --cask pikgodong
 ```
 
 또는 [Releases](https://github.com/wooyerine/pikgodong/releases)에서 `.dmg`를
