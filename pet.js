@@ -3190,11 +3190,11 @@ function addXp(n) {
   updateHud();
 }
 
-function showToast(msg) {
+function showToast(msg, ms = 4000) {
   toastEl.textContent = msg;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 4000);
+  toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
 }
 
 /* ================================================================
@@ -3848,6 +3848,12 @@ const rankCaption = document.getElementById('rank-caption');
 /* 랭킹 탭: 'week'(이번 주 번 경험치) / 'all'(누적 레벨).
  * 누적은 고레벨이 늘 위라 늦게 시작한 사람은 만년 하위권이다 — 그래서 기본은 이번 주 */
 let rankMode = 'week';
+// 팀 랭킹 — 'all'(전체) 또는 팀 초대 코드. 내가 든 팀 목록은 켤 때 바로 그리려고 저장해 둔다
+let rankScope = 'all';
+let teams = [];
+try { teams = JSON.parse(localStorage.getItem('teams') || '[]'); } catch (_) { /* 무시 */ }
+if (!Array.isArray(teams)) teams = [];
+let teamsOff = false; // 서버가 아직 팀을 모른다 (supabase.sql v11 미적용)
 
 /* 이번 주 열쇠 = 이번 주 일요일 날짜(한국 시간, YYYY-MM-DD) — 잔디밭의 "이번 주"와 같은 일요일 시작.
  * 서버의 current_week_key()와 같은 규칙이어야 이번 주 행을 제대로 고른다.
@@ -3951,6 +3957,10 @@ async function loadRanking() {
   const weekly = rankMode === 'week';
   const weekKey = weekKeyKST();
   updateRankCaption(weekKey);
+  if (rankScope !== 'all') {
+    await loadTeamRanking(seq, weekly, weekKey);
+    return;
+  }
   try {
     let cols;
     let rows;
@@ -4011,6 +4021,188 @@ for (const [k, btn] of Object.entries(rankTabs)) {
     loadRanking();
   });
 }
+
+/* ---- 팀 랭킹 — 초대 코드로 모인 사람끼리 보는 작은 랭킹 ----
+ * 전체 랭킹 위에 [전체] [팀…] [+ 팀] 칩을 두고, 팀을 고르면 그 팀 사람들만 줄 세운다.
+ * 팀은 서버 함수(team_*)로만 다루고, 닉네임 + 동기화 코드로 본인임을 확인한다 */
+const teamRow = document.getElementById('team-row');
+const teamBox = document.getElementById('team-box');
+const teamInfo = document.getElementById('team-info');
+const teamCodeEl = document.getElementById('team-code');
+const teamNameInput = document.getElementById('team-name');
+const teamJoinInput = document.getElementById('team-join-code');
+const btnTeamLeave = document.getElementById('btn-team-leave');
+
+function saveTeams() {
+  try { localStorage.setItem('teams', JSON.stringify(teams)); } catch (_) { /* 무시 */ }
+}
+
+function renderTeamRow() {
+  const show = !!(nickname && syncCode) && !teamsOff; // 팀은 닉네임을 등록한 사람만
+  teamRow.classList.toggle('hidden', !show);
+  const team = show ? teams.find((t) => t.code === rankScope) : null;
+  teamInfo.classList.toggle('hidden', !team);
+  if (team) teamCodeEl.textContent = team.code;
+  if (!show) {
+    teamBox.classList.add('hidden');
+    return;
+  }
+  const chip = (label, sel, onClick, title = '') => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = title;
+    b.classList.toggle('sel', sel);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  teamRow.replaceChildren(
+    chip('🌐 전체', rankScope === 'all', () => setRankScope('all')),
+    ...teams.map((t) => chip(`👥 ${t.name}`, rankScope === t.code, () => setRankScope(t.code))),
+    chip('+ 팀', false, () => teamBox.classList.toggle('hidden'), '팀을 만들거나 초대 코드로 참가해요'),
+  );
+}
+
+function setRankScope(scope) {
+  rankScope = scope;
+  teamBox.classList.add('hidden');
+  resetLeaveConfirm();
+  renderTeamRow();
+  loadRanking();
+}
+
+/* 내가 든 팀 목록을 서버에서 다시 받는다 (다른 PC에서 만들거나 나간 팀 반영) */
+async function refreshTeams() {
+  if (nickname && syncCode && !teamsOff) {
+    try {
+      const res = await sbRpc('team_list', { p_nickname: nickname, p_secret: syncCode });
+      if (res && Array.isArray(res.teams)) {
+        teams = res.teams;
+        saveTeams();
+        if (rankScope !== 'all' && !teams.some((t) => t.code === rankScope)) setRankScope('all');
+      }
+    } catch (err) {
+      if (`${err.message}`.includes('404')) teamsOff = true;
+    }
+  }
+  renderTeamRow();
+}
+
+async function loadTeamRanking(seq, weekly, weekKey) {
+  try {
+    const res = await sbRpc('team_ranking', { p_nickname: nickname, p_secret: syncCode, p_code: rankScope });
+    if (seq !== rankLoadSeq) return;
+    if (!res || res.error) {
+      // 팀이 사라졌거나 내가 빠져 있다 — 목록에서 지우고 전체로 돌아간다
+      teams = teams.filter((t) => t.code !== rankScope);
+      saveTeams();
+      setRankScope('all');
+      return;
+    }
+    // 지난주 점수가 남아 있는 사람은 이번 주 0점
+    const rows = (res.rows || []).map((r) => ({
+      ...r, week_xp: r.week_key === weekKey ? Math.max(0, +r.week_xp || 0) : 0,
+    }));
+    rows.sort(weekly
+      ? (a, b) => b.week_xp - a.week_xp || b.level - a.level || b.xp - a.xp
+      : (a, b) => b.level - a.level || b.xp - a.xp);
+    rankCaption.textContent =
+      `${res.name} · ${rows.length}명 · ${weekly ? '이번 주 얻은 경험치' : '누적 레벨 순'}`;
+    rankList.replaceChildren(...rows.map((r, i) => rankLine(r, i + 1, weekly)));
+    if (rows.length <= 1) {
+      const li = document.createElement('li');
+      li.className = 'rank-gap';
+      li.textContent = '초대 코드를 알려 주면 친구가 들어올 수 있어요';
+      rankList.append(li);
+    }
+  } catch (err) {
+    if (seq !== rankLoadSeq) return;
+    rankList.innerHTML = '<li>불러오기 실패 — 네트워크를 확인해 주세요</li>';
+  }
+}
+
+const TEAM_ERR = {
+  auth: '닉네임을 먼저 저장해 주세요',
+  bad_name: '팀 이름은 1~16자로 지어 주세요',
+  too_many: '팀은 5개까지 들 수 있어요',
+  full: '이 팀은 정원(50명)이 찼어요',
+  not_found: '없는 초대 코드예요',
+  busy: '잠시 뒤에 다시 해 주세요',
+};
+
+async function teamCall(fn, extra) {
+  try {
+    const res = await sbRpc(fn, { p_nickname: nickname, p_secret: syncCode, ...extra });
+    if (res && res.error) {
+      showToast(TEAM_ERR[res.error] || '실패했어요 — 다시 해 주세요');
+      return null;
+    }
+    return res;
+  } catch (err) {
+    showToast(`${err.message}`.includes('404')
+      ? '팀 기능은 서버 업데이트가 필요해요 (supabase.sql v11)'
+      : '네트워크를 확인해 주세요');
+    return null;
+  }
+}
+
+function addTeam(res) {
+  if (!teams.some((t) => t.code === res.code)) teams.push({ code: res.code, name: res.name });
+  saveTeams();
+  setRankScope(res.code);
+}
+
+document.getElementById('btn-team-create').addEventListener('click', async () => {
+  const name = teamNameInput.value.trim();
+  if (!name) return;
+  const res = await teamCall('team_create', { p_name: name });
+  if (!res) return;
+  teamNameInput.value = '';
+  addTeam(res);
+  try { await navigator.clipboard.writeText(res.code); } catch (_) { /* 무시 */ }
+  showToast(`팀을 만들었어요! 초대 코드 ${res.code} (복사됨)`, 6000);
+});
+
+document.getElementById('btn-team-join').addEventListener('click', async () => {
+  const code = teamJoinInput.value.trim();
+  if (!code) return;
+  const res = await teamCall('team_join', { p_code: code });
+  if (!res) return;
+  teamJoinInput.value = '';
+  addTeam(res);
+  showToast(`${res.name} 팀에 들어왔어요 👥`);
+});
+
+document.getElementById('btn-team-copy').addEventListener('click', async () => {
+  if (rankScope === 'all') return;
+  try {
+    await navigator.clipboard.writeText(rankScope);
+    showToast('초대 코드를 복사했어요');
+  } catch (_) { /* 코드는 화면에 보이니 직접 옮겨 적을 수 있다 */ }
+});
+
+// 나가기는 두 번 눌러야 한다 — 실수로 나가면 초대 코드를 다시 받아야 한다
+let leaveConfirmTimer = null;
+function resetLeaveConfirm() {
+  clearTimeout(leaveConfirmTimer);
+  leaveConfirmTimer = null;
+  btnTeamLeave.textContent = '나가기';
+}
+btnTeamLeave.addEventListener('click', async () => {
+  if (rankScope === 'all') return;
+  if (!leaveConfirmTimer) {
+    btnTeamLeave.textContent = '정말 나가기?';
+    leaveConfirmTimer = setTimeout(resetLeaveConfirm, 3000);
+    return;
+  }
+  const code = rankScope;
+  resetLeaveConfirm();
+  const res = await teamCall('team_leave', { p_code: code });
+  if (!res) return;
+  teams = teams.filter((t) => t.code !== code);
+  saveTeams();
+  setRankScope('all');
+  showToast('팀에서 나왔어요');
+});
 
 /* ---- 친구 책상 구경 — 랭킹 줄을 클릭하면 펫이 그 사람의 책상을 "상상"한다.
  * 머리 위 구름 생각 풍선 안에 친구의 펫+꾸미기 장면이 그려진다.
@@ -4915,16 +5107,19 @@ if (window.pet) {
     });
   }
 
-  window.pet.status().then(({ accessibilityOK, platform }) => {
-    if (accessibilityOK) return;
-    const hint = document.getElementById('hint');
-    // 기본 문구는 macOS 손쉬운 사용 안내 — 다른 OS에선 권한 문제가 아니다
-    if (platform && platform !== 'darwin') {
-      hint.innerHTML = '&#9888; 키보드 감지를 시작하지 못했어요.<br/>' +
-        '앱을 재설치해 보고, 그래도 안 되면<br/>' +
-        '%APPDATA%\\desktop-pet\\hook-error.log<br/>파일을 개발자에게 보내주세요.';
+  window.pet.status().then((st) => {
+    appInfo = st;
+    if (!st.accessibilityOK) {
+      const hint = document.getElementById('hint');
+      // 기본 문구는 macOS 손쉬운 사용 안내 — 다른 OS에선 권한 문제가 아니다
+      if (st.platform && st.platform !== 'darwin') {
+        hint.innerHTML = '&#9888; 키보드 감지를 시작하지 못했어요.<br/>' +
+          '앱을 재설치해 보고, 그래도 안 되면<br/>' +
+          '%APPDATA%\\desktop-pet\\hook-error.log<br/>파일을 개발자에게 보내주세요.';
+      }
+      hint.classList.remove('hidden');
     }
-    hint.classList.remove('hidden');
+    startGuide(st);
   });
 }
 
@@ -5150,8 +5345,10 @@ const grassPanel = document.getElementById('grass-panel');
 /* 패널은 한 번에 하나만 */
 const decoPanel = document.getElementById('deco-panel');
 
+const sidePanel = document.getElementById('side-panel'); // 권한 안내 / 의견 보내기
+
 function openPanel(target) {
-  for (const p of [panel, rankPanel, grassPanel, decoPanel, achPanel]) {
+  for (const p of [panel, rankPanel, grassPanel, decoPanel, achPanel, sidePanel]) {
     if (p !== target) p.classList.add('hidden');
   }
   return !target.classList.toggle('hidden');
@@ -5162,7 +5359,9 @@ document.getElementById('btn-timer').addEventListener('click', () => openPanel(p
 document.getElementById('btn-rank').addEventListener('click', () => {
   if (openPanel(rankPanel)) {
     setRankMode('week'); // 열 때마다 이번 주가 먼저
+    renderTeamRow();     // 저장해 둔 팀부터 바로 그리고
     loadRanking();
+    refreshTeams();      // 서버 목록으로 맞춘다
   }
 });
 
@@ -5195,6 +5394,7 @@ document.getElementById('btn-nick').addEventListener('click', async () => {
     if (firstTime) syncCode = '';
   }
   updateCodeRow();
+  renderTeamRow(); // 방금 등록했으면 팀 칩이 생긴다
   loadRanking();
 });
 
@@ -5652,6 +5852,267 @@ if (DEMO_VISITOR && VISITORS[DEMO_VISITOR]) {
   spawnVisitor(DEMO_VISITOR, { record: false });
 }
 
+/* ================================================================
+ * 공유 이미지 — 내 책상 + 레벨 + 잔디를 한 장으로 (🌱 패널의 📸)
+ * 렌더러가 그리고, 클립보드 복사와 파일 저장은 메인이 한다
+ * ================================================================ */
+/* 지금 내 책상을 새 캔버스에 한 장 그린다 (renderDeskPreview와 같은 방법 — 전역 ctx를 잠깐 바꾼다) */
+function renderMyDesk(scale) {
+  const saved = { ctx, SCALE, HALF };
+  const c = document.createElement('canvas');
+  c.width = 44 * scale;
+  c.height = 24 * scale;
+  ctx = c.getContext('2d');
+  SCALE = scale;
+  HALF = scale / 2;
+  ctx.imageSmoothingEnabled = false;
+  try {
+    drawFloorShadow();
+    skinMap = petSkinMap(0);
+    renderPet(EYE_OPEN, 0);
+    skinMap = null;
+    drawSkinSparkle(0, 0);
+    drawDesk(0);
+    const below = PET_DEFS[petKind].below;
+    if (below) {
+      skinMap = petSkinMap(0);
+      below(0);
+      skinMap = null;
+    }
+    DESK_ITEMS[deskItem].draw(0);
+    drawMonitor(0, false);
+    drawKeyboard(0, false);
+    drawMouse(0);
+    skinMap = petSkinMap(0);
+    const paw = PET_DEFS[petKind].paw;
+    sprite(paw, PAW_L, PAW_REST);
+    sprite(paw, PAW_R, PAW_REST);
+  } finally {
+    skinMap = null;
+    ({ ctx, SCALE, HALF } = saved);
+  }
+  return c;
+}
+
+const GRASS_COLORS = ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39']; // style.css .g0~.g4
+
+function drawShareCard() {
+  const W = 1200;
+  const H = 630;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const font = getComputedStyle(document.body).fontFamily;
+  const INK = '#1c1c1c';
+  g.fillStyle = '#cfe0e8';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = INK;                 // 앱의 패널처럼 굵은 검정 테두리 + 아래 그림자
+  g.fillRect(40, 48, W - 80, H - 80);
+  g.fillRect(40, 40, W - 80, H - 80);
+  g.fillStyle = '#ffffff';
+  g.fillRect(48, 48, W - 96, H - 96);
+
+  // 왼쪽: 내 책상
+  g.imageSmoothingEnabled = false;
+  g.drawImage(renderMyDesk(10), 84, 76);
+
+  // 왼쪽 아래: 잔디 16주 (패널과 같은 배치 — 맨 왼쪽 위가 16주 전 일요일)
+  const today = new Date();
+  const todayKey = dayKey(today);
+  const first = addDays(today, -(today.getDay() + (GRASS_WEEKS - 1) * 7));
+  const CELL = 22;
+  const GAP = 5;
+  const gx = 84;
+  const gy = 350;
+  for (let i = 0; i < GRASS_WEEKS * 7; i++) {
+    const d = addDays(first, i);
+    if (dayKey(d) > todayKey) continue;
+    g.fillStyle = GRASS_COLORS[grassLevel(dayMinutes(d))];
+    g.fillRect(gx + Math.floor(i / 7) * (CELL + GAP), gy + (i % 7) * (CELL + GAP), CELL, CELL);
+  }
+
+  // 오른쪽: 이름과 기록
+  const x = 600;
+  g.fillStyle = INK;
+  g.textBaseline = 'top';
+  g.font = `bold 56px ${font}`;
+  g.fillText(nickname || '픽고동', x, 92, 520);
+  g.font = `bold 44px ${font}`;
+  g.fillText(`Lv.${game.level}`, x, 168);
+  g.font = `bold 30px ${font}`;
+  const streak = currentStreak();
+  const lines = [
+    streak >= 2 ? `🔥 ${streak}일 연속 집중` : '',
+    `⏱ 누적 집중 ${pomoHours().toLocaleString()}시간`,
+    `🌱 이번 주 ${thisWeekDays()}일`,
+    stats.keys ? `⌨️ ${stats.keys.toLocaleString()}타` : '',
+  ].filter(Boolean);
+  lines.forEach((line, i) => g.fillText(line, x, 250 + i * 48));
+
+  g.textAlign = 'right';
+  g.font = `bold 26px ${font}`;
+  g.fillText('픽고동 — 같이 일하는 픽셀 고양이 동료', W - 84, 492);
+  g.fillStyle = '#8a5f3c';
+  g.font = `bold 20px ${font}`;
+  g.fillText('github.com/wooyerine/pikgodong', W - 84, 532);
+  return c;
+}
+
+document.getElementById('btn-share').addEventListener('click', async () => {
+  if (!window.pet || !window.pet.shareImage) return;
+  let res = null;
+  try {
+    res = await window.pet.shareImage(drawShareCard().toDataURL('image/png'));
+  } catch (_) { /* 아래에서 실패로 알린다 */ }
+  showToast(!res || !res.ok ? '이미지를 만들지 못했어요'
+    : res.saved ? '📸 이미지를 복사하고 사진 폴더에도 저장했어요'
+      : '📸 이미지를 클립보드에 복사했어요', 5000);
+});
+
+/* ================================================================
+ * 권한 안내 / 의견 보내기 — 한 패널(#side-panel)을 나눠 쓴다
+ * ================================================================ */
+let appInfo = {}; // { accessibilityOK, platform, version } — 시작할 때 메인이 알려 준다
+const axBox = document.getElementById('ax-box');
+const fbBox = document.getElementById('fb-box');
+const fbText = document.getElementById('fb-text');
+const btnAxAllow = document.getElementById('btn-ax-allow');
+const btnAxLater = document.getElementById('btn-ax-later');
+const btnFbSend = document.getElementById('btn-fb-send');
+
+function showSide(which) {
+  for (const p of [panel, rankPanel, grassPanel, decoPanel, achPanel]) p.classList.add('hidden');
+  axBox.classList.toggle('hidden', which !== 'ax');
+  fbBox.classList.toggle('hidden', which !== 'fb');
+  sidePanel.classList.remove('hidden');
+}
+
+/* 손쉬운 사용 권한 — 켜자마자 시스템 창부터 띄우지 않고, 펫이 이유를 먼저 말한다.
+ * "허용하기"를 누르면 그때 메인이 시스템 창을 띄우고, 켜지면 알아서 다시 시작한다 */
+const AX_ASK_EVERY = 24 * 3600000; // "나중에"를 누르면 하루 뒤에 다시 묻는다
+function axDue() {
+  return Date.now() - (+localStorage.getItem('axAskAt') || 0) > AX_ASK_EVERY;
+}
+function askAx() {
+  try { localStorage.setItem('axAskAt', Date.now()); } catch (_) { /* 무시 */ }
+  showSide('ax');
+}
+btnAxAllow.addEventListener('click', () => {
+  window.pet.askAccessibility();
+  document.getElementById('ax-text').innerHTML =
+    '시스템 설정이 열리면 <b>픽고동</b>을 켜 줘!<small>켜지면 내가 알아서 다시 시작할게요.</small>';
+  btnAxAllow.classList.add('hidden');
+  btnAxLater.textContent = '닫기';
+});
+btnAxLater.addEventListener('click', () => {
+  sidePanel.classList.add('hidden');
+  if (guideStage === 'intro') guideWorkHint(); // 첫 실행 안내는 이어서
+});
+document.getElementById('btn-hint-allow').addEventListener('click', askAx);
+if (window.pet && window.pet.onAccessibilityGranted) {
+  window.pet.onAccessibilityGranted(() => {
+    sidePanel.classList.add('hidden');
+    showToast('권한이 켜졌어! 금방 다시 시작할게 ✨', 5000);
+  });
+}
+
+/* 의견 보내기 — 트레이 메뉴에서 연다. 계정이 없어도 보낼 수 있다 */
+if (window.pet && window.pet.onOpenSide) {
+  window.pet.onOpenSide((which) => {
+    if (which !== 'fb') return;
+    showSide('fb');
+    fbText.focus();
+  });
+}
+document.getElementById('btn-fb-close').addEventListener('click', () => sidePanel.classList.add('hidden'));
+btnFbSend.addEventListener('click', async () => {
+  const msg = fbText.value.trim();
+  if (!msg) return;
+  btnFbSend.disabled = true;
+  try {
+    const res = await sbRpc('send_feedback', {
+      p_message: msg,
+      p_nickname: nickname || null,
+      p_version: appInfo.version || null,
+      p_platform: appInfo.platform || null,
+    });
+    if (res && res.ok) {
+      fbText.value = '';
+      sidePanel.classList.add('hidden');
+      showToast('고마워! 잘 전달했어 💌');
+    } else {
+      showToast(res && res.error === 'busy'
+        ? '지금은 받을 수 없어요 — 나중에 다시 보내 주세요'
+        : '내용은 1~1000자로 적어 주세요');
+    }
+  } catch (err) {
+    showToast(`${err.message}`.includes('404')
+      ? '의견 보내기는 서버 업데이트가 필요해요 (supabase.sql v11)'
+      : '전송 실패 — 네트워크를 확인해 주세요');
+  } finally {
+    btnFbSend.disabled = false;
+  }
+});
+
+/* ================================================================
+ * 첫 실행 안내 — 버튼 여덟 개가 설명 없이 나오면 뭘 눌러야 할지 모른다.
+ * 펫이 말풍선으로 한 단계씩만 알려 준다: 인사 → (권한) → 💼 일 시작 → 경험치·타이머.
+ * 단계는 localStorage 'onboarded'에 적는다: '' → 'intro' → 'done'
+ * (권한을 켜면 앱이 다시 시작하므로 인사를 두 번 하지 않으려고 중간 단계를 둔다)
+ * ================================================================ */
+let guideStage = localStorage.getItem('onboarded') || '';
+// 이 기능이 생기기 전부터 쓰던 사람에겐 안내하지 않는다
+if (!guideStage && (game.level > 1 || game.xp > 0 || nickname || stats.keys > 0)) setGuideStage('done');
+
+function setGuideStage(v) {
+  guideStage = v;
+  try { localStorage.setItem('onboarded', v); } catch (_) { /* 무시 */ }
+}
+
+function guideWorkHint() {
+  if (guideStage === 'done') return;
+  if (game.working) { guideAfterWork(); return; }
+  showToast('💼 를 누르면 일 시작! 타이핑하면 나도 같이 쳐', 20000);
+  btnWork.classList.add('pulse');
+  let giveUp = null;
+  const stop = () => {
+    btnWork.removeEventListener('click', onStart);
+    btnWork.classList.remove('pulse');
+    clearTimeout(giveUp);
+  };
+  function onStart() {
+    stop();
+    setTimeout(guideAfterWork, 4500); // "일 시작!" 토스트가 지나간 뒤에
+  }
+  btnWork.addEventListener('click', onStart);
+  // 1분 동안 안 누르면 그만 재촉한다 — 다음에 켜도 다시 안 한다
+  giveUp = setTimeout(() => { stop(); setGuideStage('done'); }, 60000);
+}
+
+function guideAfterWork() {
+  setGuideStage('done');
+  showToast('타이핑할수록 경험치가 쌓여 ✨ 쉴 땐 난 산책 갈게', 7000);
+  setTimeout(() => showToast('⏰ 뽀모도로를 완주하면 🌱 잔디가 자라!', 7000), 8000);
+}
+
+function startGuide(st) {
+  // 스크린샷·데모·테스트 레벨에선 안내도 권한 요청도 끼어들면 안 된다
+  if (params.get('shot') === '1' || DEMO || SANDBOX) return;
+  const needAx = st.platform === 'darwin' && !st.accessibilityOK;
+  if (guideStage === '') {
+    setTimeout(() => showToast('안녕! 난 픽고동이야 🐱 같이 일하자!', 5000), 1200);
+    setTimeout(() => {
+      setGuideStage('intro');
+      if (needAx) askAx(); else guideWorkHint();
+    }, 6500);
+  } else if (guideStage === 'intro') {
+    setTimeout(() => { if (needAx && axDue()) askAx(); else guideWorkHint(); }, 1500);
+  } else if (needAx && axDue()) {
+    setTimeout(askAx, 3000);
+  }
+}
+
 /* ---- 창을 내용 높이에 맞추기 ----
  * 창이 내용보다 크면 남는 투명 영역이 그 자리의 다른 앱 클릭을 가로챈다.
  * 패널을 열고 닫을 때마다 실제 높이를 재서 메인에 알려 준다 */
@@ -5660,7 +6121,7 @@ let lastFitH = 0;
 
 const APP_PAD_TOP = 8;    // style.css #app padding
 const APP_PAD_BOTTOM = 5;
-const fitEls = document.querySelectorAll('#bar, #hud, #panel, #rank-panel, #grass-panel, #deco-panel, #ach-panel');
+const fitEls = document.querySelectorAll('#bar, #hud, #panel, #rank-panel, #grass-panel, #deco-panel, #ach-panel, #side-panel');
 
 function reportFit() {
   let h;

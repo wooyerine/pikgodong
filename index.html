@@ -60,7 +60,7 @@
         <button id="btn-reset">리셋</button>
       </div>
       <div id="hint" class="hidden">
-        &#9888; 키보드 감지를 하려면<br/>시스템 설정 &gt; 개인정보 보호 및 보안 &gt;<br/>손쉬운 사용에서 이 앱(Electron)을<br/>허용한 뒤 재시작해 주세요.
+        &#9888; 키보드 감지가 꺼져 있어요.<br/>시스템 설정 &gt; 개인정보 보호 및 보안 &gt;<br/>손쉬운 사용에서 픽고동을 켜 주세요.<br/><button id="btn-hint-allow">권한 허용하기</button>
       </div>
     </div>
 
@@ -71,6 +71,7 @@
         <span class="grass-nav">
           <button id="grass-prev" title="이전 16주">&#9664;</button>
           <button id="grass-next" title="다음 16주">&#9654;</button>
+          <button id="btn-share" title="내 책상과 잔디를 이미지로 저장">&#128248;</button>
         </span>
       </div>
       <div id="grass-cal">
@@ -127,6 +128,23 @@
         <button id="btn-code-show">보기</button>
         <button id="btn-code-copy">복사</button>
       </div>
+      <div id="team-row" class="hidden"></div>
+      <div id="team-box" class="hidden">
+        <div class="panel-row">
+          <input id="team-name" type="text" maxlength="16" placeholder="새 팀 이름" />
+          <button id="btn-team-create">만들기</button>
+        </div>
+        <div class="panel-row">
+          <input id="team-join-code" type="text" maxlength="6" placeholder="초대 코드" />
+          <button id="btn-team-join">참가</button>
+        </div>
+      </div>
+      <div id="team-info" class="panel-row hidden">
+        <span class="code-label">초대 코드</span>
+        <span id="team-code"></span>
+        <button id="btn-team-copy">복사</button>
+        <button id="btn-team-leave">나가기</button>
+      </div>
       <div id="rank-tabs" class="panel-row">
         <button id="tab-week" class="rank-tab sel">이번 주</button>
         <button id="tab-all" class="rank-tab">전체</button>
@@ -144,6 +162,28 @@
         <div class="panel-row">
           <input id="link-code" type="text" maxlength="9" placeholder="동기화 코드" />
           <button id="btn-link">불러오기</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="side-panel" class="hidden">
+      <div id="ax-box" class="hidden">
+        <div id="ax-text">
+          &#9000;&#65039; 키보드를 치면 나도 같이 칠게!<br/>그러려면 <b>손쉬운 사용</b> 권한이 필요해.
+          <small>어떤 키를 눌렀는지는 받지 않고,<br/>"눌렀다"는 것만 알아요.</small>
+        </div>
+        <div class="panel-row">
+          <button id="btn-ax-allow" class="primary">허용하기</button>
+          <button id="btn-ax-later">나중에</button>
+        </div>
+      </div>
+      <div id="fb-box" class="hidden">
+        <div class="deco-title">의견 보내기</div>
+        <textarea id="fb-text" maxlength="1000" rows="5" placeholder="불편한 점, 있었으면 하는 기능, 뭐든 좋아요"></textarea>
+        <small id="fb-note">앱 버전과 닉네임(등록한 경우)이 함께 전달돼요.</small>
+        <div class="panel-row">
+          <button id="btn-fb-send" class="primary">보내기</button>
+          <button id="btn-fb-close">닫기</button>
         </div>
       </div>
     </div>

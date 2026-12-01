@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, Notification, systemPreferences, shell, dialog, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, Notification, systemPreferences, shell, dialog, nativeTheme, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -231,6 +231,8 @@ function createWindow() {
   if (process.env.PREVIEW) q.push(`preview=${process.env.PREVIEW}`);
   if (process.env.LEVEL) q.push(`lv=${process.env.LEVEL}`);
   if (process.env.ACH) q.push(`ach=${process.env.ACH}`);
+  // 스크린샷엔 첫 실행 안내·권한 요청이 끼면 안 된다 (GUIDE=1이면 그 안내를 찍는다)
+  if (process.env.SHOT && !process.env.GUIDE) q.push('shot=1');
   win.loadFile('index.html', { search: `?${q.join('&')}` });
 
   if (process.env.SHOT) {
@@ -334,9 +336,26 @@ function refreshTrayMenu() {
     { label: '제자리로 (오른쪽 아래)', click: moveToCorner },
     { type: 'separator' },
     { label: '게임 규칙', click: showManual },
+    { label: '의견 보내기', click: () => openSide('fb') },
+    { label: '소개 페이지', click: () => shell.openExternal(LINKS.home) },
+    { label: '개인정보 처리방침', click: () => shell.openExternal(LINKS.privacy) },
     { type: 'separator' },
     { label: '종료', click: () => app.quit() },
   ]));
+}
+
+/* 밖으로 여는 주소는 여기 적힌 것뿐이다 — 렌더러는 이름만 넘긴다 */
+const LINKS = {
+  home: 'https://wooyerine.github.io/pikgodong/',
+  privacy: 'https://wooyerine.github.io/pikgodong/privacy.html',
+};
+
+/* 트레이 메뉴에서 렌더러의 패널을 연다 (의견 보내기) — 창이 가려져 있으면 앞으로 꺼낸다 */
+function openSide(which) {
+  if (!win || win.isDestroyed()) return;
+  win.show();
+  win.focus();
+  win.webContents.send('open-side', which);
 }
 
 /* 규칙 숫자는 pet.js의 상수와 맞춰 둔다 (NAG_AFTER, WORK_BONUS, XP_PER_LEVEL …) */
@@ -388,8 +407,9 @@ function createTray() {
 
 function startInputHooks() {
   if (process.platform === 'darwin') {
-    // 최초 실행 시 손쉬운 사용(Accessibility) 권한 프롬프트를 띄운다
-    accessibilityOK = systemPreferences.isTrustedAccessibilityClient(!process.env.SHOT);
+    // 여기서는 묻지 않고 확인만 한다 — 켜자마자 시스템 권한 창이 뜨면 뭔지도 모르고 거절하게 된다.
+    // 펫이 먼저 이유를 설명하고, 사용자가 "허용하기"를 누르면 그때 묻는다 (ask-accessibility)
+    accessibilityOK = systemPreferences.isTrustedAccessibilityClient(false);
   }
 
   if (accessibilityOK) {
@@ -743,7 +763,56 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => process.exit(0));
 }
 
-ipcMain.handle('status', () => ({ accessibilityOK, platform: process.platform }));
+ipcMain.handle('status', () => ({ accessibilityOK, platform: process.platform, version: app.getVersion() }));
+
+/* 손쉬운 사용 권한 요청 — 사용자가 펫의 설명을 보고 "허용하기"를 눌렀을 때만 온다.
+ * 시스템 창을 띄운 뒤 설정에서 켜지기를 기다렸다가, 켜지면 알리고 다시 시작한다
+ * (입력 훅은 권한이 있는 상태로 시작한 프로세스에서만 확실히 붙는다) */
+let axPoll = null;
+ipcMain.on('ask-accessibility', () => {
+  if (process.platform !== 'darwin' || accessibilityOK) return;
+  systemPreferences.isTrustedAccessibilityClient(true);
+  clearInterval(axPoll);
+  const started = Date.now();
+  axPoll = setInterval(() => {
+    if (systemPreferences.isTrustedAccessibilityClient(false)) {
+      clearInterval(axPoll);
+      if (win && !win.isDestroyed()) win.webContents.send('accessibility-granted');
+      setTimeout(() => { app.relaunch(); app.quit(); }, 2500);
+    } else if (Date.now() - started > 10 * 60000) {
+      clearInterval(axPoll); // 10분 안에 안 켰으면 그만 본다 — 다음 실행 때 다시 확인한다
+    }
+  }, 1500);
+});
+
+ipcMain.on('open-link', (_e, key) => {
+  if (Object.prototype.hasOwnProperty.call(LINKS, key)) shell.openExternal(LINKS[key]);
+});
+
+/* 공유 이미지 — 렌더러가 그린 PNG를 클립보드에 넣고 사진 폴더에도 저장한다.
+ * 받는 건 PNG data URL뿐이고, 저장 위치와 파일 이름은 여기서 정한다 */
+ipcMain.handle('share-image', (_e, dataUrl) => {
+  const PREFIX = 'data:image/png;base64,';
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(PREFIX) || dataUrl.length > 8 * 1024 * 1024) {
+    return { ok: false };
+  }
+  const img = nativeImage.createFromDataURL(dataUrl);
+  if (img.isEmpty()) return { ok: false };
+  clipboard.writeImage(img);
+  try {
+    const dir = path.join(app.getPath('pictures'), '픽고동');
+    fs.mkdirSync(dir, { recursive: true });
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const file = path.join(dir, `pikgodong-${stamp}.png`);
+    fs.writeFileSync(file, img.toPNG());
+    shell.showItemInFolder(file);
+    return { ok: true, saved: true };
+  } catch (_) {
+    return { ok: true, saved: false }; // 저장은 실패해도 클립보드에는 들어갔다
+  }
+});
 
 // 렌더러가 잰 실제 내용 높이에 창을 맞춘다 —
 // 남는 투명 영역이 없어야 그 자리의 다른 앱을 클릭할 수 있다

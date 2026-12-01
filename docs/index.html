@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>픽고동 — 같이 일하는 픽셀 고양이 동료</title>
+  <meta name="description" content="내가 타이핑하면 옆에서 같이 치고, 일한 만큼 자라는 데스크탑 펫. 뽀모도로, 잔디, 팀 랭킹까지. macOS와 Windows용 무료 오픈소스 앱." />
+  <meta property="og:title" content="픽고동 — 같이 일하는 픽셀 고양이 동료" />
+  <meta property="og:description" content="내가 타이핑하면 옆에서 같이 치고, 일한 만큼 자라는 데스크탑 펫." />
+  <meta property="og:image" content="https://wooyerine.github.io/pikgodong/hero.gif" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./">🐱 픽고동</a>
+      <nav>
+        <a href="#install">설치</a>
+        <a href="https://github.com/wooyerine/pikgodong#readme">사용법</a>
+        <a href="https://github.com/wooyerine/pikgodong">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>같이 일하는<br />픽셀 고양이 동료</h1>
+          <p>내가 타이핑하면 옆에서 같이 치고,<br />일한 만큼 자랍니다.</p>
+          <div class="btns">
+            <a class="btn primary" id="dl-mac" href="https://github.com/wooyerine/pikgodong/releases/latest">macOS 받기<small>Apple Silicon</small></a>
+            <a class="btn" id="dl-win" href="https://github.com/wooyerine/pikgodong/releases/latest">Windows 받기<small>x64</small></a>
+          </div>
+          <p class="note" id="dl-ver">무료 · 오픈소스 · 계정 없이 바로 써요</p>
+        </div>
+        <img src="hero.gif" width="372" height="272" alt="책상에 앉은 픽셀 고양이가 산타 모자를 쓰고 키보드를 치는 모습" />
+      </section>
+
+      <section class="cards" aria-label="주요 기능">
+        <div class="card">
+          <div class="emoji">⌨️</div>
+          <h3>같이 일해요</h3>
+          <p>키보드를 치면 펫도 앞발로 콩콩. 오래 멈춰 있으면 잠들고, 너무 쉬면 잔소리도 해요.</p>
+        </div>
+        <div class="card">
+          <div class="emoji">🍅</div>
+          <h3>집중을 기록해요</h3>
+          <p>뽀모도로를 완주하면 그날 잔디가 자라요. 여러 PC에서 한 만큼이 하루로 합쳐집니다.</p>
+        </div>
+        <div class="card">
+          <div class="emoji">🎨</div>
+          <h3>키우는 재미</h3>
+          <p>일한 만큼 레벨이 오르고, 책상 소품·액세서리·스킨이 하나씩 열려요.</p>
+        </div>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <h2>쉴 땐 산책을 나가요</h2>
+          <p>일하는 중이 아니면 펫은 책상에서 내려와 화면 맨 아래를 걸어 다녀요. 가끔 멈춰서 이쪽을 보고, 발라당 눕고, 낮잠도 잡니다.</p>
+          <p>걸어 다니는 동안 클릭은 그대로 통과돼서 뒤쪽 앱을 쓰는 데 방해가 없어요. 일을 시작하면 책상으로 달려와 앉습니다.</p>
+        </div>
+        <img src="roam.gif" width="580" height="366" loading="lazy" alt="빈 책상 아래에서 고양이가 걷다가 앉아서 기지개를 켜는 모습" />
+      </section>
+
+      <section class="panel split flip">
+        <div>
+          <h2>다섯 친구, 50가지 꾸미기</h2>
+          <p>고양이, 강아지, 토끼, 햄스터, 해달 중에 골라요. 레벨이 오르면 스킨과 책상, 키보드, 액세서리가 열립니다.</p>
+          <p>무엇이 언제 나오는지는 직접 키우면서 확인해 보세요.</p>
+        </div>
+        <img src="deco.gif" width="372" height="202" loading="lazy" alt="금색 강아지, 분홍 토끼, 은하수 해달, 홀로그램 햄스터가 차례로 꾸민 책상에서 타이핑하는 모습" />
+      </section>
+
+      <section class="panel">
+        <h2>혼자서도, 같이서도</h2>
+        <div class="grass" aria-hidden="true">
+          <i></i><i class="g1"></i><i class="g2"></i><i class="g2"></i><i class="g4"></i><i class="g3"></i><i></i>
+          <i class="g1"></i><i class="g3"></i><i class="g4"></i><i class="g2"></i><i class="g3"></i><i class="g1"></i><i></i>
+          <i class="g2"></i><i class="g4"></i><i class="g3"></i><i class="g4"></i><i class="g2"></i><i class="g3"></i><i class="g1"></i>
+        </div>
+        <ul>
+          <li><b>이번 주 랭킹</b> — 매주 일요일에 0부터 다시 시작해요. 늦게 시작해도 이번 주엔 1위가 될 수 있습니다.</li>
+          <li><b>팀</b> — 초대 코드로 친구·동료·스터디끼리 모여 그 사람들만의 랭킹을 봐요.</li>
+          <li><b>자랑하기</b> — 내 책상과 레벨, 잔디를 이미지 한 장으로 만들어 바로 붙여 넣을 수 있어요.</li>
+          <li><b>여러 PC</b> — 동기화 코드 하나로 데스크탑과 노트북에서 같은 펫을 키웁니다.</li>
+        </ul>
+      </section>
+
+      <section class="panel lock">
+        <h2>키보드 내용은 보지 않아요</h2>
+        <p>앱은 "키가 눌렸다"는 신호만 받아서 펫을 움직이고 횟수를 셉니다. 어떤 키인지는 앱에 전달되지도, 저장되지도, 어디로 보내지지도 않아요.</p>
+        <p>랭킹에 닉네임을 등록하지 않으면 내 기록은 내 컴퓨터에만 남습니다. 코드는 전부 공개돼 있어 직접 확인할 수 있어요.</p>
+        <p><a href="privacy.html">개인정보 처리방침 보기</a></p>
+      </section>
+
+      <section class="panel" id="install">
+        <h2>설치</h2>
+        <p><b>macOS (Apple Silicon)</b> — Homebrew로 설치하는 걸 권해요. 경고 없이 바로 열립니다.</p>
+        <div class="brew">
+          <code id="brew-cmd">brew tap wooyerine/tap &amp;&amp; brew trust wooyerine/tap &amp;&amp; brew install --cask pikgodong</code>
+          <button type="button" id="brew-copy">복사</button>
+        </div>
+        <p class="note">dmg 파일로 설치하면 처음 열 때 macOS가 "손상되었다"며 막을 수 있어요. 아직 Apple 서명을 받지 않아서 뜨는 경고이고, 해결 방법은 <a href="https://github.com/wooyerine/pikgodong#1-설치">설치 안내</a>에 있습니다.</p>
+        <p style="margin-top:18px"><b>Windows (x64)</b> — 설치 파일을 받아 실행하세요. SmartScreen 경고가 뜨면 "추가 정보 → 실행"을 누르면 됩니다.</p>
+        <div class="btns" style="margin-top:14px">
+          <a class="btn primary" id="dl-mac2" href="https://github.com/wooyerine/pikgodong/releases/latest">macOS용 dmg</a>
+          <a class="btn" id="dl-win2" href="https://github.com/wooyerine/pikgodong/releases/latest">Windows용 exe</a>
+          <a class="btn" href="https://github.com/wooyerine/pikgodong/releases">모든 버전</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>픽고동 · 픽셀 고양이 동료</span>
+      <nav>
+        <a href="https://github.com/wooyerine/pikgodong">GitHub</a>
+        <a href="https://github.com/wooyerine/pikgodong/issues">의견 · 버그 제보</a>
+        <a href="privacy.html">개인정보 처리방침</a>
+      </nav>
+    </footer>
+  </div>
+  <script src="site.js"></script>
+</body>
+</html>

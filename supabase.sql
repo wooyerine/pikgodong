@@ -1,4 +1,13 @@
--- 리더보드 스키마 v10 — 닉네임 계정 + 동기화 코드 + 잔디밭 + 꾸미기 + 업적 + 주간 랭킹 + 경험치 장부
+-- 리더보드 스키마 v11 — 닉네임 계정 + 동기화 코드 + 잔디밭 + 꾸미기 + 업적 + 주간 랭킹 + 경험치 장부
+--                      + 경험치 한도 + 팀 랭킹 + 의견 보내기
+-- (v11에서 바뀐 것:
+--  1) 경험치 한도 — 점수는 앱이 계산해 올리므로 값을 고쳐 올리면 그대로 랭킹에 실렸다.
+--     서버가 "실제 시간 동안 벌 수 있는 최대치"만큼만 받아 준다 (xp_budget).
+--     넘친 만큼은 버리지 않고 다음 업로드 때 한도가 차는 대로 이어서 받는다.
+--     새로 등록하는 닉네임은 앱이 나온 뒤 흐른 시간으로 벌 수 있는 양까지만 받는다.
+--  2) 팀 — 초대 코드로 모인 사람끼리 보는 작은 랭킹 (teams / team_members, team_* 함수)
+--  3) 의견 보내기 — 앱 안에서 쓴 글을 feedback 테이블에 쌓는다 (send_feedback).
+--     Supabase 대시보드 > Table Editor > feedback 에서 읽는다)
 -- (v10에서 바뀐 것: 경험치 장부 — 레벨/경험치를 마지막에 올린 PC가 통째로 덮어쓰던 걸
 --  PC별 순증가의 합으로. 두 PC를 같이 켜 두면 한쪽에서 번 만큼이 사라지고,
 --  다음에 켠 PC가 남의 값으로 되돌아가곤 했다. 장부를 모르는 옛 앱이 올리면
@@ -81,6 +90,12 @@ create index if not exists leaderboard_week_idx
 alter table public.leaderboard add column if not exists xp_base bigint;
 alter table public.leaderboard
   add column if not exists xp_by_device jsonb not null default '{}'::jsonb;
+
+-- v10 → v11: 경험치 한도. 물통처럼 시간이 흐르면 차고, 경험치가 늘면 그만큼 줄어든다.
+--   xp_budget: 지금 더 받아 줄 수 있는 경험치. null이면 v11 뒤로 아직 안 올린 행
+--   budget_at: xp_budget을 마지막으로 계산한 시각
+alter table public.leaderboard add column if not exists xp_budget bigint;
+alter table public.leaderboard add column if not exists budget_at timestamptz;
 
 -- 개수로 세던 중간 버전에서 올라오는 경우: 한 개를 25분으로 환산해 옮긴다
 do $$
@@ -372,6 +387,23 @@ declare
   v_level int;
   v_week text := public.current_week_key();
   v_week_xp bigint;
+  v_exists boolean;  -- 이 닉네임 행이 이미 있나
+  v_join boolean;    -- 처음 보는 열쇠(합류)인가
+  v_stored bigint;   -- 장부에 적을 이 열쇠 몫 (한도에 걸리면 올라온 값보다 작다)
+  v_prev bigint;     -- 지난 업로드 때의 누적
+  v_gain bigint;
+  v_clip bigint := 0; -- 한도를 넘어 이번에 못 받은 만큼
+  v_budget bigint;
+  -- 경험치 한도. 앱에서 벌 수 있는 최대 속도는 타이핑 +1/초에 뽀모도로(+100/25분)와
+  -- 세션 보너스(+50/10분)를 더해 초당 1.15쯤 — 그보다 조금 넉넉히 채운다.
+  -- 물통 크기는 사흘치: 며칠 꺼 둔 PC가 한꺼번에 올려도 걸리지 않는다
+  c_rate constant numeric := 1.25;
+  c_cap constant bigint := 324000;    -- 3일 × 86400초 × 1.25
+  c_start constant bigint := 108000;  -- v11 전부터 있던 행의 첫 물통 (하루치)
+  c_new constant bigint := 10000;     -- 새로 등록한 닉네임의 첫 물통
+  -- 새 닉네임이 들고 올 수 있는 최대 누적: 앱이 처음 나온 날부터 초당 0.3 (하루 6시간 넘게 매일 타이핑)
+  c_launch constant timestamptz := timestamptz '2026-07-30 00:00+09';
+  c_new_rate constant numeric := 0.3;
 begin
   if v_nick is null or v_nick = '' or length(v_nick) > 12 then
     return jsonb_build_object('error', 'bad_nickname');
@@ -389,6 +421,7 @@ begin
 
   select * into v_row from public.leaderboard
     where lower(nickname) = lower(v_nick);
+  v_exists := found; -- 아래의 select into가 found를 바꾸므로 여기서 잡아 둔다
 
   -- 이 기기 칸에만 덮어 합친다. 올라온 날짜는 그 기기가 정답이라 그대로 쓰고,
   -- 올라오지 않은 옛날 날짜(앱은 최근 몇 달치만 올린다)는 서버에 있던 걸 남긴다.
@@ -430,10 +463,11 @@ begin
   v_ledger := p_xp_mine is not null and p_xp_key is not null and length(p_xp_key) between 1 and 64;
   v_xp_dev := coalesce(v_row.xp_by_device, '{}'::jsonb);
   v_base := coalesce(v_row.xp_base, public.total_xp(v_row.level, v_row.xp));
+  v_join := v_ledger and (v_xp_dev -> p_xp_key) is null;
   if v_ledger then
     v_mine := least(greatest(p_xp_mine, -1000000000000), 1000000000000);
     v_rest := public.sum_xp(v_xp_dev, p_xp_key);
-    if v_xp_dev -> p_xp_key is null then
+    if v_join then
       -- 처음 보는 열쇠 = 합류. 서버 누적과 이 PC가 보던 누적 중 큰 쪽에서 이어 간다.
       -- (예전 방식으로 갈라진 두 PC는 어느 몫이 겹치는지 알 수 없어 더 키운 쪽을 따른다.
       --  greatest는 null을 건너뛰므로 새 행이면 이 PC 값 그대로)
@@ -441,23 +475,52 @@ begin
     else
       v_total := greatest(v_base + v_rest + v_mine, 0);
     end if;
-    v_base := v_total - v_rest - v_mine;
-    v_xp_dev := jsonb_set(v_xp_dev, array[p_xp_key], to_jsonb(v_mine));
   else
     -- 장부를 모르는 옛 앱: 그 PC 값이 더 크면 기준점을 올려 따라가고, 작으면 무시한다.
     -- 덮어쓰면 함께 켜 둔 다른 PC가 번 만큼이 사라진다 (새 행이면 v_base가 null이라 이 PC 값)
     v_rest := public.sum_xp(v_xp_dev, null);
     v_total := greatest(v_base + v_rest, v_client);
+  end if;
+
+  -- 경험치 한도 — 여기까지의 v_total은 "앱이 바라는 누적"이다. 실제 시간으로 벌 수 있는
+  -- 만큼만 받아 준다. 깎이는 쪽(잠·잔소리 감점)은 한도와 상관없이 그대로 받는다
+  if v_exists then
+    v_prev := coalesce(v_row.total_xp, public.total_xp(v_row.level, v_row.xp));
+    v_budget := case
+      when v_row.xp_budget is null then c_start
+      else least(c_cap, v_row.xp_budget + floor(greatest(
+             extract(epoch from now() - coalesce(v_row.budget_at, v_row.updated_at)), 0) * c_rate)::bigint)
+    end;
+    v_gain := v_total - v_prev;
+    if v_gain > v_budget then
+      v_clip := v_gain - v_budget;
+      v_total := v_prev + v_budget;
+    end if;
+    v_budget := v_budget - greatest(least(v_gain, v_budget), 0);
+  else
+    v_total := least(v_total, floor(greatest(extract(epoch from now() - c_launch), 0) * c_new_rate)::bigint);
+    v_budget := c_new;
+  end if;
+
+  -- 장부 맞추기. 이미 있던 열쇠가 한도에 걸리면 받은 만큼만 적어 둔다 — 다음 업로드에서
+  -- 같은 값이 다시 올라오면 못 받은 나머지가 "새로 번 것"으로 잡혀 이어서 들어온다.
+  -- 합류와 옛 앱은 나머지를 따로 들고 있지 않으므로 넘친 만큼은 버려진다
+  if v_ledger then
+    v_stored := case when v_join then v_mine else v_mine - v_clip end;
+    v_base := v_total - v_rest - v_stored;
+    v_xp_dev := jsonb_set(v_xp_dev, array[p_xp_key], to_jsonb(v_stored));
+  else
     v_base := v_total - v_rest;
   end if;
   v_level := public.level_from_total(v_total);
 
-  if not found then
+  if not v_exists then
     begin
       insert into public.leaderboard (nickname, secret_hash, level, xp, pet, pomo_by_device, deco, stats,
-                                      total_xp, week_key, week_xp, xp_base, xp_by_device)
+                                      total_xp, week_key, week_xp, xp_base, xp_by_device, xp_budget, budget_at)
       values (v_nick, public.hash_secret(p_secret), v_level, v_total - public.total_xp(v_level, 0), p_pet,
-              v_devices, public.clean_deco(p_deco), v_stats, v_total, v_week, 0, v_base, v_xp_dev)
+              v_devices, public.clean_deco(p_deco), v_stats, v_total, v_week, 0, v_base, v_xp_dev,
+              v_budget, now())
       returning * into v_row;
     exception when unique_violation then
       return jsonb_build_object('error', 'nickname_taken');
@@ -482,6 +545,7 @@ begin
       set nickname = v_nick, secret_hash = v_hash,
           level = v_level, xp = v_total - public.total_xp(v_level, 0), pet = p_pet,
           xp_base = v_base, xp_by_device = v_xp_dev,
+          xp_budget = v_budget, budget_at = now(),
           pomo_by_device = v_devices,
           -- 꾸미기를 모르는 옛 앱이 올리면(null) 저장돼 있던 것을 지우지 않는다
           deco = case when p_deco is null then coalesce(v_row.deco, '{}'::jsonb)
@@ -502,7 +566,8 @@ begin
     'pomo_others', public.sum_pomo(v_row.pomo_by_device, p_device),
     'stats', coalesce(v_row.stats, '{}'::jsonb),
     -- 이 PC 몫을 뺀 나머지 — 앱이 자기 몫을 더해 레벨을 맞춘다 (옛 앱이면 null)
-    'xp_others', case when v_ledger then v_total - v_mine end
+    -- (한도에 걸렸어도 이 값은 그대로다 — 앱은 제 점수를 온전히 보고, 랭킹만 천천히 따라온다)
+    'xp_others', case when v_ledger then v_total - v_stored end
   );
 end;
 $$;
@@ -563,3 +628,232 @@ revoke execute on function public.total_xp(int, int) from public, anon, authenti
 revoke execute on function public.current_week_key() from public, anon, authenticated;
 revoke execute on function public.level_from_total(bigint) from public, anon, authenticated;
 revoke execute on function public.sum_xp(jsonb, text) from public, anon, authenticated;
+
+-- ================================================================
+-- 팀 — 초대 코드로 모인 사람끼리 보는 작은 랭킹
+-- 전체 랭킹은 상위권이 늘 같은 사람이라, 아는 사람끼리 겨루는 판을 따로 둔다.
+-- 팀 목록·구성원은 공개 키로 읽을 수 없고, 닉네임+동기화 코드를 확인하는 함수로만 다룬다.
+-- 구성원은 lower(nickname)으로 적는다 — 닉네임은 대소문자만 바꿀 수 있어서 열쇠로 쓸 수 있다
+-- ================================================================
+create table if not exists public.teams (
+  code text primary key,   -- 초대 코드 6자. 이 코드를 아는 사람은 들어올 수 있다
+  name text not null,
+  owner text not null,     -- 만든 사람 (lower(nickname))
+  created_at timestamptz not null default now()
+);
+create table if not exists public.team_members (
+  team_code text not null references public.teams(code) on delete cascade,
+  member text not null,    -- lower(nickname)
+  joined_at timestamptz not null default now(),
+  primary key (team_code, member)
+);
+create index if not exists team_members_member_idx on public.team_members (member);
+
+alter table public.teams enable row level security;
+alter table public.team_members enable row level security;
+revoke all on public.teams from anon, authenticated;
+revoke all on public.team_members from anon, authenticated;
+
+-- 닉네임 + 동기화 코드 확인. 맞으면 lower(nickname), 아니면 null
+create or replace function public.auth_member(p_nickname text, p_secret text)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_row public.leaderboard;
+begin
+  if p_secret is null or p_secret = '' then return null; end if;
+  select * into v_row from public.leaderboard
+    where lower(nickname) = lower(trim(p_nickname));
+  if not found or not public.verify_secret(p_secret, v_row.secret_hash) then return null; end if;
+  return lower(v_row.nickname);
+end;
+$$;
+
+-- 팀 만들기. 한 사람이 들 수 있는 팀은 5개까지 (만든 팀 포함)
+create or replace function public.team_create(p_nickname text, p_secret text, p_name text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_me text := public.auth_member(p_nickname, p_secret);
+  v_name text := trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  v_code text;
+  v_bytes bytea;
+  c_alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; -- 앱의 동기화 코드와 같은 글자
+begin
+  if v_me is null then return jsonb_build_object('error', 'auth'); end if;
+  if v_name = '' or length(v_name) > 16 then return jsonb_build_object('error', 'bad_name'); end if;
+  if (select count(*) from public.team_members where member = v_me) >= 5 then
+    return jsonb_build_object('error', 'too_many');
+  end if;
+  for i in 1..5 loop
+    v_bytes := extensions.gen_random_bytes(6);
+    select string_agg(substr(c_alphabet, 1 + get_byte(v_bytes, n) % length(c_alphabet), 1), '')
+      into v_code from generate_series(0, 5) n;
+    begin
+      insert into public.teams (code, name, owner) values (v_code, v_name, v_me);
+      insert into public.team_members (team_code, member) values (v_code, v_me);
+      return jsonb_build_object('code', v_code, 'name', v_name);
+    exception when unique_violation then
+      null; -- 코드가 겹쳤다 — 다시 뽑는다
+    end;
+  end loop;
+  return jsonb_build_object('error', 'busy');
+end;
+$$;
+
+-- 초대 코드로 들어가기. 팀 하나는 50명까지
+create or replace function public.team_join(p_nickname text, p_secret text, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_me text := public.auth_member(p_nickname, p_secret);
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_team public.teams;
+begin
+  if v_me is null then return jsonb_build_object('error', 'auth'); end if;
+  select * into v_team from public.teams where code = v_code;
+  if not found then return jsonb_build_object('error', 'not_found'); end if;
+  if exists (select 1 from public.team_members where team_code = v_code and member = v_me) then
+    return jsonb_build_object('code', v_team.code, 'name', v_team.name);
+  end if;
+  if (select count(*) from public.team_members where member = v_me) >= 5 then
+    return jsonb_build_object('error', 'too_many');
+  end if;
+  if (select count(*) from public.team_members where team_code = v_code) >= 50 then
+    return jsonb_build_object('error', 'full');
+  end if;
+  insert into public.team_members (team_code, member) values (v_code, v_me)
+    on conflict do nothing;
+  return jsonb_build_object('code', v_team.code, 'name', v_team.name);
+end;
+$$;
+
+-- 나가기. 마지막 사람이 나가면 팀도 사라진다
+create or replace function public.team_leave(p_nickname text, p_secret text, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_me text := public.auth_member(p_nickname, p_secret);
+begin
+  if v_me is null then return jsonb_build_object('error', 'auth'); end if;
+  delete from public.team_members where team_code = p_code and member = v_me;
+  delete from public.teams t where t.code = p_code
+    and not exists (select 1 from public.team_members m where m.team_code = t.code);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- 내가 든 팀 목록
+create or replace function public.team_list(p_nickname text, p_secret text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_me text := public.auth_member(p_nickname, p_secret);
+begin
+  if v_me is null then return jsonb_build_object('error', 'auth'); end if;
+  return jsonb_build_object('teams', coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'code', t.code, 'name', t.name,
+             'members', (select count(*) from public.team_members x where x.team_code = t.code))
+           order by m.joined_at)
+    from public.team_members m join public.teams t on t.code = m.team_code
+    where m.member = v_me), '[]'::jsonb));
+end;
+$$;
+
+-- 팀 랭킹 — 구성원만 볼 수 있다. 전체 랭킹과 같은 칸을 돌려주고, 줄 세우기는 앱이 한다
+-- (50명 이하라 통째로 보낸다. 이번 주 / 누적 탭을 오갈 때 다시 부르지 않아도 된다)
+create or replace function public.team_ranking(p_nickname text, p_secret text, p_code text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_me text := public.auth_member(p_nickname, p_secret);
+  v_team public.teams;
+begin
+  if v_me is null then return jsonb_build_object('error', 'auth'); end if;
+  select * into v_team from public.teams where code = p_code;
+  if not found or not exists (
+    select 1 from public.team_members where team_code = p_code and member = v_me
+  ) then
+    return jsonb_build_object('error', 'not_found'); -- 없는 팀인지 남의 팀인지 구분해 주지 않는다
+  end if;
+  return jsonb_build_object(
+    'code', v_team.code, 'name', v_team.name,
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'nickname', l.nickname, 'level', l.level, 'xp', l.xp, 'pet', l.pet,
+               'deco', coalesce(l.deco, '{}'::jsonb), 'week_key', l.week_key, 'week_xp', l.week_xp))
+      from public.team_members m
+      join public.leaderboard l on lower(l.nickname) = m.member
+      where m.team_code = p_code), '[]'::jsonb));
+end;
+$$;
+
+-- ================================================================
+-- 의견 보내기 — 계정 없이도 앱 안에서 한마디 남길 수 있다
+-- 공개 키로 누구나 부를 수 있으므로 길이와 하루 건수를 막는다. 읽기는 대시보드에서만
+-- ================================================================
+create table if not exists public.feedback (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  nickname text,
+  message text not null,
+  app_version text,
+  platform text
+);
+alter table public.feedback enable row level security;
+revoke all on public.feedback from anon, authenticated;
+
+create or replace function public.send_feedback(
+  p_message text, p_nickname text default null, p_version text default null, p_platform text default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_msg text := trim(coalesce(p_message, ''));
+begin
+  if v_msg = '' or length(v_msg) > 1000 then return jsonb_build_object('error', 'bad_message'); end if;
+  -- 도배 방지: 하루에 300건까지만 받는다 (그 이상이면 정상적인 사용이 아니다)
+  if (select count(*) from public.feedback where created_at > now() - interval '1 day') >= 300 then
+    return jsonb_build_object('error', 'busy');
+  end if;
+  insert into public.feedback (nickname, message, app_version, platform)
+  values (nullif(left(trim(coalesce(p_nickname, '')), 12), ''), v_msg,
+          nullif(left(coalesce(p_version, ''), 20), ''), nullif(left(coalesce(p_platform, ''), 20), ''));
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- 앱이 부르는 함수: upsert_score / get_state / team_* / send_feedback.
+-- auth_member는 다른 함수 안에서만 쓴다 (밖에서 부르면 동기화 코드를 마음껏 대입해 볼 수 있다 —
+-- 다른 함수로도 대입은 되지만 굳이 전용 창구를 열어 둘 이유가 없다)
+revoke execute on function public.auth_member(text, text) from public, anon, authenticated;
+grant execute on function public.team_create(text, text, text) to anon, authenticated;
+grant execute on function public.team_join(text, text, text) to anon, authenticated;
+grant execute on function public.team_leave(text, text, text) to anon, authenticated;
+grant execute on function public.team_list(text, text) to anon, authenticated;
+grant execute on function public.team_ranking(text, text, text) to anon, authenticated;
+grant execute on function public.send_feedback(text, text, text, text) to anon, authenticated;

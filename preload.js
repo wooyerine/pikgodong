@@ -15,4 +15,9 @@ contextBridge.exposeInMainWorld('pet', {
   notify: (title, body) => ipcRenderer.send('notify', { title, body }),
   quit: () => ipcRenderer.send('quit'),
   status: () => ipcRenderer.invoke('status'),
+  askAccessibility: () => ipcRenderer.send('ask-accessibility'),
+  onAccessibilityGranted: (cb) => ipcRenderer.on('accessibility-granted', () => cb()),
+  onOpenSide: (cb) => ipcRenderer.on('open-side', (_e, which) => cb(which)),
+  openLink: (key) => ipcRenderer.send('open-link', key),
+  shareImage: (dataUrl) => ipcRenderer.invoke('share-image', dataUrl),
 });

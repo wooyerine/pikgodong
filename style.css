@@ -123,7 +123,7 @@ html, body {
 
 /* 돌아다니는 동안은 캔버스만 — 창이 화면 폭이라 버튼·HUD·말풍선을 숨긴다 */
 .roaming #app { padding: 0; }
-.roaming #app > :not(#pet-canvas):not(#bar):not(#hud):not(#toast):not(#brag):not(#panel):not(#rank-panel):not(#grass-panel):not(#deco-panel):not(#ach-panel) { display: none !important; }
+.roaming #app > :not(#pet-canvas):not(#bar):not(#hud):not(#toast):not(#brag):not(#panel):not(#rank-panel):not(#grass-panel):not(#deco-panel):not(#ach-panel):not(#side-panel) { display: none !important; }
 /* 버튼 바와 HUD는 책상 자리에 남는다 — pet.js가 --home-cx/--home-bottom을 넣어 준다 */
 .roaming #bar,
 .roaming #hud {
@@ -147,7 +147,8 @@ html, body {
 .roaming #rank-panel,
 .roaming #grass-panel,
 .roaming #deco-panel,
-.roaming #ach-panel {
+.roaming #ach-panel,
+.roaming #side-panel {
   position: absolute;
   left: var(--home-cx);
   transform: translateX(-50%);
@@ -319,7 +320,8 @@ button:active {
 #rank-panel,
 #grass-panel,
 #deco-panel,
-#ach-panel {
+#ach-panel,
+#side-panel {
   -webkit-app-region: no-drag;
   display: flex;
   flex-direction: column;
@@ -512,6 +514,8 @@ button:active {
 
 .panel-row button { flex: 1; font-size: 12px; }
 .preset { background: #ffe98a; }
+/* 노란 강조 버튼 — .preset은 타이머 시작 버튼이라 다른 데 쓰면 타이머가 켜진다 */
+.primary { background: #ffe98a; }
 #custom-min {
   width: 70px;
   font-family: inherit;
@@ -531,3 +535,87 @@ button:active {
 }
 
 .hidden { display: none !important; }
+
+/* ---- 팀 랭킹 ---- */
+#team-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#team-row button {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #1c1c1c;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#team-row button.sel { background: #ffe98a; }
+#team-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 2px dashed #1c1c1c;
+  border-bottom: 2px dashed #1c1c1c;
+  padding: 6px 0;
+}
+#team-box input {
+  font-family: inherit;
+  font-size: 12px;
+  width: 120px;
+  border: 3px solid #1c1c1c;
+  padding: 3px 6px;
+}
+#team-join-code { text-transform: uppercase; letter-spacing: 1px; }
+#team-info {
+  align-items: center;
+  font-size: 11px;
+  color: #1c1c1c;
+}
+#team-code { font-weight: bold; letter-spacing: 1px; user-select: text; }
+#team-info button {
+  flex: 0 0 auto;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #1c1c1c;
+}
+
+/* ---- 권한 안내 / 의견 보내기 ---- */
+#side-panel { width: 240px; }
+#ax-box,
+#fb-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: #1c1c1c;
+  line-height: 1.5;
+}
+#ax-text small,
+#fb-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #8a5f3c;
+}
+#fb-text {
+  font-family: inherit;
+  font-size: 12px;
+  color: #1c1c1c;
+  border: 3px solid #1c1c1c;
+  padding: 4px 6px;
+  resize: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+#hint button { margin-top: 6px; font-size: 11px; }
+
+/* 첫 실행 안내 — 눌러 볼 버튼이 통통 튄다 */
+#bar button.pulse { animation: guide-pulse 0.9s infinite; background: #ffe98a; }
+@keyframes guide-pulse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}

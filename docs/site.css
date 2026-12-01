@@ -1,0 +1,208 @@
+/* 픽고동 소개 페이지 — 앱과 같은 그림체: 흰 패널 + 굵은 검정 테두리 + 딱딱한 그림자 */
+@import url("https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css");
+
+:root {
+  --ink: #1c1c1c;
+  --paper: #ffffff;
+  --sky: #cfe0e8;
+  --sun: #ffe98a;
+  --wood: #8a5f3c;
+  --grass: #40c463;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--sky); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Galmuri11", "DungGeunMo", ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 16px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
+
+.wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* ---- 머리 ---- */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0;
+  font-weight: bold;
+}
+.top nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+.brand { font-size: 20px; text-decoration: none; }
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding: 24px 0 56px;
+}
+.hero h1 {
+  margin: 0 0 12px;
+  font-size: clamp(32px, 5.4vw, 48px);
+  line-height: 1.15;
+  letter-spacing: -1px;
+}
+.hero p { margin: 0 0 20px; font-size: 18px; }
+.hero .note { margin: 18px 0 0; font-size: 13px; }
+.hero img {
+  width: 100%;
+  max-width: 372px;
+  height: auto;
+  image-rendering: pixelated;
+  justify-self: center;
+  border: 4px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink);
+  background: var(--sky);
+}
+
+/* ---- 버튼 ---- */
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  display: inline-block;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: bold;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  cursor: pointer;
+}
+.btn.primary { background: var(--sun); }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--ink); }
+.btn:active { transform: translateY(5px); box-shadow: none; }
+.btn small { display: block; font-size: 12px; font-weight: normal; }
+
+.brew {
+  display: flex;
+  align-items: stretch;
+  margin-top: 18px;
+  border: 4px solid var(--ink);
+  background: var(--ink);
+  color: #f4f0e4;
+  font-size: 13px;
+}
+.brew code {
+  flex: 1;
+  padding: 10px 12px;
+  font-family: inherit;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.brew button {
+  font: inherit;
+  font-weight: bold;
+  padding: 0 14px;
+  border: 0;
+  border-left: 4px solid var(--ink);
+  background: var(--sun);
+  color: var(--ink);
+  cursor: pointer;
+}
+.note { margin-top: 10px; font-size: 13px; color: #4a5a63; }
+
+/* ---- 패널 ---- */
+.panel {
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink);
+  padding: 28px;
+  margin-bottom: 40px;
+}
+.panel h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.3; }
+.panel p { margin: 0 0 12px; }
+.panel ul { margin: 0; padding-left: 20px; }
+.panel li { margin-bottom: 6px; }
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+.split img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 4px solid var(--ink);
+  background: var(--sky);
+}
+.split.flip > :first-child { order: 2; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 40px;
+}
+.card {
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 0 6px 0 var(--ink);
+  padding: 18px;
+}
+.card h3 { margin: 0 0 6px; font-size: 18px; }
+.card p { margin: 0; font-size: 14px; }
+.card .emoji { font-size: 28px; line-height: 1; margin-bottom: 8px; }
+
+.lock { background: #f4f0e4; }
+.lock h2::before { content: "🔒 "; }
+
+/* 잔디 한 줄 — 꾸밈 */
+.grass { display: flex; gap: 4px; margin: 14px 0 4px; flex-wrap: wrap; }
+.grass i { width: 16px; height: 16px; background: #ebedf0; }
+.grass i.g1 { background: #9be9a8; }
+.grass i.g2 { background: #40c463; }
+.grass i.g3 { background: #30a14e; }
+.grass i.g4 { background: #216e39; }
+
+/* ---- 꼬리 ---- */
+footer {
+  padding: 8px 0 48px;
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  justify-content: space-between;
+}
+footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
+
+/* ---- 글 페이지 (개인정보 처리방침) ---- */
+.doc { padding: 12px 0 8px; }
+.doc h1 { font-size: 34px; line-height: 1.25; margin: 8px 0 4px; }
+.doc .date { font-size: 13px; color: #4a5a63; margin-bottom: 28px; }
+.doc h2 { font-size: 20px; margin: 28px 0 8px; }
+.doc h2:first-child { margin-top: 0; }
+.doc table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 14px; }
+.doc th, .doc td { border: 2px solid var(--ink); padding: 8px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--sun); white-space: nowrap; }
+.doc .scroll { overflow-x: auto; }
+
+@media (max-width: 720px) {
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
+  .split.flip > :first-child { order: 0; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-bottom: 40px; }
+  .panel { padding: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .btn:active { transform: none; }
+}

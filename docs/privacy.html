@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>개인정보 처리방침 — 픽고동</title>
+  <meta name="description" content="픽고동이 수집하는 정보와 수집하지 않는 정보, 보관과 삭제 방법." />
+  <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./">🐱 픽고동</a>
+      <nav>
+        <a href="./#install">설치</a>
+        <a href="https://github.com/wooyerine/pikgodong">GitHub</a>
+      </nav>
+    </header>
+
+    <main class="doc">
+      <h1>개인정보 처리방침</h1>
+      <div class="date">시행일: 2026년 12월 1일</div>
+
+      <section class="panel">
+        <h2>한눈에 보기</h2>
+        <ul>
+          <li><b>키보드로 무엇을 입력했는지는 수집하지 않습니다.</b> 앱은 "키가 눌렸다"는 신호만 받고, 어떤 키인지는 전달받지 않습니다.</li>
+          <li>랭킹에 닉네임을 <b>등록하지 않으면</b> 내 기록은 내 컴퓨터에만 저장됩니다.</li>
+          <li>닉네임을 등록하면 랭킹과 여러 PC 동기화에 필요한 게임 기록이 서버에 저장됩니다.</li>
+          <li>이메일, 실명, 연락처는 받지 않습니다. 광고와 분석 도구를 쓰지 않습니다.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>1. 운영자</h2>
+        <p>픽고동은 개인 개발자(GitHub <a href="https://github.com/wooyerine">@wooyerine</a>)가 만들고 운영하는 무료 오픈소스 앱입니다. 문의는 앱 메뉴의 <b>의견 보내기</b> 또는 <a href="https://github.com/wooyerine/pikgodong/issues">GitHub Issues</a>로 할 수 있습니다.</p>
+
+        <h2>2. 수집하지 않는 정보</h2>
+        <ul>
+          <li>키보드로 입력한 내용 (어떤 키를 눌렀는지)</li>
+          <li>화면 내용, 열어 둔 앱이나 파일, 방문한 사이트</li>
+          <li>마우스 위치 기록 (움직였다는 사실만 순간적으로 씁니다)</li>
+          <li>이메일 주소, 실명, 전화번호, 결제 정보</li>
+        </ul>
+
+        <h2>3. 내 컴퓨터에만 저장되는 정보</h2>
+        <p>레벨과 경험치, 꾸미기 설정, 날짜별 집중 시간, 업적, 누적 타 수(횟수)는 앱이 설치된 컴퓨터에 저장됩니다. 앱을 지우고 저장 폴더를 삭제하면 함께 사라집니다.</p>
+
+        <h2>4. 서버에 저장되는 정보</h2>
+        <p>아래 정보는 사용자가 직접 해당 기능을 쓸 때만 서버로 전송됩니다.</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>언제</th><th>저장되는 것</th><th>쓰는 곳</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>랭킹에 닉네임을 등록했을 때</td>
+                <td>닉네임, 동기화 코드(원문이 아닌 암호화된 값), 레벨과 경험치, 고른 펫과 꾸미기, 날짜별 집중 시간(분), 업적과 통계(누적 타 수·뽀모도로 횟수 같은 숫자), 기기를 구분하는 무작위 식별값</td>
+                <td>랭킹 표시, 여러 PC에서 이어 키우기</td>
+              </tr>
+              <tr>
+                <td>팀을 만들거나 참가했을 때</td>
+                <td>팀 이름, 초대 코드, 팀에 속한 닉네임</td>
+                <td>팀 랭킹 표시</td>
+              </tr>
+              <tr>
+                <td>의견 보내기를 썼을 때</td>
+                <td>작성한 내용, 앱 버전, 운영체제 종류, 닉네임(등록한 경우)</td>
+                <td>앱 개선, 문의 확인</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>5. 다른 사용자에게 보이는 정보</h2>
+        <p>닉네임을 등록하면 <b>닉네임, 레벨, 경험치, 이번 주에 얻은 경험치, 고른 펫과 꾸미기, 마지막으로 기록을 올린 시각</b>이 랭킹 데이터로 공개됩니다. 팀 구성원 목록은 같은 팀 사람에게만 보입니다. 집중 시간 기록과 업적 통계, 동기화 코드는 공개되지 않습니다.</p>
+
+        <h2>6. 자동으로 생기는 접속 기록</h2>
+        <p>앱은 업데이트를 확인하려고 GitHub에, 랭킹을 불러오려고 데이터 서버(Supabase)에 접속합니다. 이때 각 서비스 제공자가 IP 주소 같은 접속 기록을 자체 정책에 따라 보관할 수 있습니다. 운영자는 이 기록을 사용자를 식별하는 데 쓰지 않습니다.</p>
+
+        <h2>7. 보관 위치와 외부 서비스</h2>
+        <ul>
+          <li><b>Supabase</b> — 랭킹·동기화·팀·의견 데이터를 저장하는 클라우드 데이터베이스. 서버가 해외에 있을 수 있습니다.</li>
+          <li><b>GitHub</b> — 앱 배포와 업데이트 확인.</li>
+        </ul>
+        <p>위 두 곳 외에 정보를 제3자에게 제공하거나 판매하지 않습니다.</p>
+
+        <h2>8. 보관 기간과 삭제</h2>
+        <p>서버에 저장된 정보는 삭제를 요청할 때까지 보관합니다. 삭제를 원하면 닉네임을 등록한 컴퓨터에서 앱 메뉴의 <b>의견 보내기</b>로 "계정 삭제"를 요청해 주세요. 확인 후 닉네임과 연결된 기록, 팀 가입 정보를 지웁니다. 동기화 코드를 공개된 곳(GitHub Issues 등)에 적지 마세요.</p>
+        <p>팀에서 나가면 그 팀의 가입 정보는 바로 지워지고, 마지막 사람이 나가면 팀도 삭제됩니다.</p>
+
+        <h2>9. 어린이</h2>
+        <p>픽고동은 나이를 묻거나 확인하지 않으며, 어린이를 대상으로 정보를 수집하지 않습니다.</p>
+
+        <h2>10. 바뀌는 경우</h2>
+        <p>수집하는 정보가 달라지면 이 페이지를 고치고 시행일을 갱신합니다. 바뀐 내용은 <a href="https://github.com/wooyerine/pikgodong/commits/main/docs/privacy.html">변경 이력</a>에서 확인할 수 있습니다.</p>
+      </section>
+    </main>
+
+    <footer>
+      <span>픽고동 · 픽셀 고양이 동료</span>
+      <nav>
+        <a href="./">소개</a>
+        <a href="https://github.com/wooyerine/pikgodong">GitHub</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>
