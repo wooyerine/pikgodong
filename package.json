@@ -30,7 +30,7 @@
     "publish": {
       "provider": "github",
       "owner": "wooyerine",
-      "repo": "desktop-pet"
+      "repo": "pikgodong"
     },
     "artifactName": "pikgodong-${version}-${arch}.${ext}",
     "afterPack": "./scripts/adhoc-sign.js",

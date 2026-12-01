@@ -18,6 +18,7 @@ CASK="$TAP/Casks/desktop-pet.rb"
 sed -i '' -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
           -e "s/^  sha256 \".*\"/  sha256 \"${SHA}\"/" \
           -e 's|/desktop-pet-#{version}-arm64\.dmg|/pikgodong-#{version}-arm64.dmg|' \
+          -e 's|github\.com/wooyerine/desktop-pet|github.com/wooyerine/pikgodong|g' \
           -e 's/^  name "Desktop Pet"/  name "픽고동"/' \
           -e 's/^  app "Desktop Pet\.app"/  app "픽고동.app"/' "$CASK"
 

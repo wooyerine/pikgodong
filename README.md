@@ -53,7 +53,7 @@ brew trust wooyerine/tap   # 최신 Homebrew는 외부 tap을 한 번 신뢰해 
 brew install --cask desktop-pet
 ```
 
-또는 [Releases](https://github.com/wooyerine/desktop-pet/releases)에서 `.dmg`를
+또는 [Releases](https://github.com/wooyerine/pikgodong/releases)에서 `.dmg`를
 받아 `픽고동.app`을 응용 프로그램에 드래그하세요.
 
 > ⚠️ dmg로 설치하면 서명되지 않은 앱이라 처음 열 때 macOS가 **"손상되었기 때문에
@@ -340,7 +340,7 @@ macOS는 zip을 받아 앱을 직접 교체한 뒤 재시작합니다. 메뉴바
 ## 12. 기능 제안 · 버그 신고
 
 "이런 기능 있으면 좋겠다" 싶은 게 있으면
-[GitHub Issues](https://github.com/wooyerine/desktop-pet/issues)에 편하게
+[GitHub Issues](https://github.com/wooyerine/pikgodong/issues)에 편하게
 남겨주세요 — 버그 제보도 환영이에요. 어떤 상황에서 뭐가 필요한지 한 줄만
 적어줘도 충분합니다.
 

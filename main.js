@@ -441,7 +441,7 @@ const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const { Readable } = require('stream');
 
-const RELEASES_URL = 'https://github.com/wooyerine/desktop-pet/releases/latest';
+const RELEASES_URL = 'https://github.com/wooyerine/pikgodong/releases/latest';
 // 켜 둔 채 오래 쓰는 앱이라 확인 주기가 길면 업데이트를 영영 모른다 — 2시간마다
 const UPDATE_CHECK_MS = 2 * 3600 * 1000;
 let promptedVersion = ''; // 세션 안에서 같은 버전으로 다시 묻지 않는다
@@ -622,7 +622,7 @@ async function macSwapUpdate(info) {
   // 2) 피드에서 zip 자산 찾기 — files[].url은 파일명이라 다운로드 주소를 조립한다
   const file = (info.files || []).find((f) => f.url && f.url.endsWith('.zip'));
   if (!file) throw new Error('update feed has no zip');
-  const zipUrl = `https://github.com/wooyerine/desktop-pet/releases/download/v${info.version}/${file.url}`;
+  const zipUrl = `https://github.com/wooyerine/pikgodong/releases/download/v${info.version}/${file.url}`;
 
   // 3) 내려받으며 sha512 해시 계산
   const tmpZip = path.join(app.getPath('temp'), `desktop-pet-${info.version}.zip`);
