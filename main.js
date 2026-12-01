@@ -645,41 +645,72 @@ async function macSwapUpdate(info) {
   if (!file) throw new Error('update feed has no zip');
   const zipUrl = `https://github.com/wooyerine/pikgodong/releases/download/v${info.version}/${file.url}`;
 
-  // 3) 내려받으며 sha512 해시 계산
   const tmpZip = path.join(app.getPath('temp'), `desktop-pet-${info.version}.zip`);
   const stage = fs.mkdtempSync(path.join(app.getPath('temp'), 'desktop-pet-update-'));
   try {
-    const res = await fetch(zipUrl);
-    if (!res.ok) throw new Error(`download failed: ${res.status}`);
-    const hash = crypto.createHash('sha512');
-    const total = file.size || 0;
-    let got = 0;
-    let lastSent = 0;
-    await pipeline(
-      Readable.fromWeb(res.body),
-      async function* (src) {
-        for await (const chunk of src) {
-          hash.update(chunk);
-          got += chunk.length;
-          if (total && Date.now() - lastSent > 300) {
-            lastSent = Date.now();
-            sendUpdateProgress({ percent: Math.min(99, Math.round((got / total) * 100)) });
-          }
-          yield chunk;
-        }
-      },
-      fs.createWriteStream(tmpZip)
-    );
-    if (hash.digest('base64') !== file.sha512) throw new Error('sha512 mismatch');
-    sendUpdateProgress({ percent: 100 });
+    // 3) 바뀐 파일만 받아 조립해 본다 (updater-delta.js). zip은 120MB가 넘지만 버전 사이에
+    //    달라지는 건 2~3MB라, 설치된 번들의 파일을 복사해 쓰고 다른 것만 받는다.
+    //    조립한 번들이 서명 검증을 통과해야만 쓴다 — 어디서든 어긋나면 4)의 전체 받기로 간다
+    let newApp = null;
+    if (file.size) {
+      const deltaStage = path.join(stage, 'delta');
+      try {
+        const { assembleFromDelta, fetchTails } = require('./updater-delta');
+        fs.mkdirSync(deltaStage);
+        const res = await assembleFromDelta({
+          zipUrl,
+          zipSize: file.size,
+          tails: await fetchTails(zipUrl.replace(/\.zip$/, '.delta.json')),
+          oldBundle: bundle,
+          stageDir: deltaStage,
+          onProgress: (got, total) => {
+            if (total) sendUpdateProgress({ percent: Math.min(99, Math.round((got / total) * 100)) });
+          },
+        });
+        verifyUpdateSignature(res.appPath);
+        newApp = res.appPath;
+        sendUpdateProgress({ percent: 100 });
+      } catch (err) {
+        logUpdateError(err); // 원인은 남기고 전체 받기로
+        fs.rmSync(deltaStage, { recursive: true, force: true });
+      }
+    }
 
-    // 4) ditto로 해제하고 새 번들 모양 최소 검증
-    execFileSync('/usr/bin/ditto', ['-x', '-k', tmpZip, stage]);
-    const appName = fs.readdirSync(stage).find((n) => n.endsWith('.app'));
-    if (!appName) throw new Error('no .app in zip');
-    const newApp = path.join(stage, appName);
-    fs.accessSync(path.join(newApp, 'Contents', 'MacOS'), fs.constants.R_OK);
-    verifyUpdateSignature(newApp);
+    if (!newApp) {
+      // 4) zip 전체 받기 — 내려받으며 sha512 해시 계산, ditto로 해제하고 서명 검증
+      const res = await fetch(zipUrl);
+      if (!res.ok) throw new Error(`download failed: ${res.status}`);
+      const hash = crypto.createHash('sha512');
+      const total = file.size || 0;
+      let got = 0;
+      let lastSent = 0;
+      await pipeline(
+        Readable.fromWeb(res.body),
+        async function* (src) {
+          for await (const chunk of src) {
+            hash.update(chunk);
+            got += chunk.length;
+            if (total && Date.now() - lastSent > 300) {
+              lastSent = Date.now();
+              sendUpdateProgress({ percent: Math.min(99, Math.round((got / total) * 100)) });
+            }
+            yield chunk;
+          }
+        },
+        fs.createWriteStream(tmpZip)
+      );
+      if (hash.digest('base64') !== file.sha512) throw new Error('sha512 mismatch');
+      sendUpdateProgress({ percent: 100 });
+
+      const full = path.join(stage, 'full');
+      fs.mkdirSync(full);
+      execFileSync('/usr/bin/ditto', ['-x', '-k', tmpZip, full]);
+      const appName = fs.readdirSync(full).find((n) => n.endsWith('.app'));
+      if (!appName) throw new Error('no .app in zip');
+      newApp = path.join(full, appName);
+      fs.accessSync(path.join(newApp, 'Contents', 'MacOS'), fs.constants.R_OK);
+      verifyUpdateSignature(newApp);
+    }
 
     // 5) 교체 — 기존을 옆으로 밀고 새것을 제자리에, 실패하면 되돌린다
     const backup = path.join(parent, `.${path.basename(bundle)}.old-${Date.now()}`);

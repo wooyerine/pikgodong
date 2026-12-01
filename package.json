@@ -1,6 +1,6 @@
 {
   "name": "desktop-pet",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "description": "픽고동 — 같이 일하는 픽셀 고양이 동료",
   "main": "main.js",
   "scripts": {
@@ -34,6 +34,7 @@
     },
     "artifactName": "pikgodong-${version}-${arch}.${ext}",
     "afterPack": "./scripts/adhoc-sign.js",
+    "afterAllArtifactBuild": "./scripts/make-delta.js",
     "electronFuses": {
       "runAsNode": false,
       "enableNodeOptionsEnvironmentVariable": false,
@@ -44,6 +45,7 @@
     },
     "files": [
       "main.js",
+      "updater-delta.js",
       "preload.js",
       "pet.js",
       "index.html",
