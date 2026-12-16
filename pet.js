@@ -5955,7 +5955,7 @@ function drawShareCard() {
   g.fillText('픽고동 — 같이 일하는 픽셀 고양이 동료', W - 84, 492);
   g.fillStyle = '#8a5f3c';
   g.font = `bold 20px ${font}`;
-  g.fillText('github.com/wooyerine/pikgodong', W - 84, 532);
+  g.fillText('wooyerine.github.io/pikgodong', W - 84, 532);
   return c;
 }
 
